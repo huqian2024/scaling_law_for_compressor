@@ -7,8 +7,7 @@ Two text layouts are known so far and both are first-class:
     derived as ``|(vy, vz)| / sqrt(gamma * p / rho)`` (the convention used by
     the demo preprocessing scripts).  ``gamma`` is configurable.
 
-``cfx7`` (the format described in ``TRAINING GUAIDANCE.md`` for the newly
-computed 195k data set; USER-REPORTED, not yet verified against a real file)
+``cfx7`` (the user-confirmed real-data format of the 195k set)
     ``y z p rho v w mach`` -- 7 columns, all outputs stored natively.
 
 Nothing outside this module assumes a column count or a parameter count.

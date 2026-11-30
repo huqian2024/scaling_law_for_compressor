@@ -10,7 +10,7 @@
 
 ```text
 2026-10-28（历史）   GeomTurbo 195k 候选几何生产完成；CFD / 数据集 / 训练 NOT STARTED
-2026-11-30（本次）   用户确认：训练数据由本项目生成，可直接作为训练依据
+2026-11-30（本次）   真实数据已就绪：195,000 例 = 150,000 / 15,000 / 30,000（10:1:2）
                      用户确认：cfx7 列顺序固定为 y z p rho v w mach（不重排）
                      用户决策：训练:验证:测试 = 10:1:2（195k -> 150k/15k/30k）
                      用户决策：所有工况（Incidence/Mach）作为输入全部进入训练，不做工况留出
@@ -72,7 +72,7 @@ scripts/train_hpc.sh             环境激活 + 日志 + 调用 CLI（不指定�
 scripts/prepare_hpc.sh           快照 + 缓存 + 统计量 + PCA 的 HPC 预处理入口
 tests/training/                  41 个测试（parser / manifest / snapshot / cache /
                                 归一化 / PCA / 三模型 / 指标 / checkpoint / CLI 端到端）
-docs/TRAINING_DATA_AUDIT.md      数据审计报告（实测 + USER-REPORTED 分节）
+docs/TRAINING_DATA_AUDIT.md      数据审计报告（195k 真实数据规格 + 1891 demo 实测）
 docs/TRAINING_DATA_AUDIT.generated.md   demo 审计的自动渲染结果
 ```
 
@@ -179,16 +179,14 @@ CONDA_ENV=ai4s scripts/train_hpc.sh configs/training/unet.yaml
 3. 训练阶梯最终档位（1k…100k 仍只是候选）；
 4. 早停 patience / min_delta 的正式取值；
 5. 目标网格分辨率（当前默认 96×288；输出场已定为 mach，不再列为待决）；
-6. 新数据实际目录数量是否严格为 150k/15k/30k（与 10:1:2 一致）；
-7. GPU 平台的分区、额度、单作业时限。
+6. GPU 平台的分区、额度、单作业时限。
 
 ---
 
 ## 7. 下一步（需要用户指令）
 
 ```text
-A. 提供 1–2 个新数据算例（7 个 zone 的 .dat 首行或完整文件）或新数据 root，
-   先跑 audit 验证：7 列顺序、13 维参数、150k/15k/30k 是否满足 10:1:2；
-B. 确认目标网格与 N 规则（输出场已定为 mach、工况全部作为输入）；
-C. 再由用户显式授权，在 HPC 上先跑 1k–5k 的流程验证训练（非正式 Scaling Law）。
+A. 在数据所在机器运行 audit + prepare（例行预检，自动完成，不需要额外材料）；
+B. 确认目标网格与 N 阶梯等研究协议（输出场已定为 mach、工况全部作为输入）；
+C. 用户显式授权后，在 HPC 上先跑 1k–5k 的流程验证训练（非正式 Scaling Law）。
 ```

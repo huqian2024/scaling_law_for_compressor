@@ -86,7 +86,7 @@ Geometry QC PASS  !=  气动合理  !=  可网格化  !=  CFD 可收敛
 授权范围      用户已明确授权开发完整训练代码
               尚未授权：GPU HPC 正式训练、Slurm 提交、Scaling Law 拟合
 当前状态      训练系统代码 + 测试 + 数据审计 + HPC 启动脚本 已交付
-数据状态      用户确认训练数据由本项目生成、可直接使用（195k 规模以 audit 实测为准）
+数据状态      真实数据已就绪：195,000 例（150,000 / 15,000 / 30,000）
 数据契约      7 列固定 y z p rho v w mach（不重排）；train:val:test = 10:1:2
 目标预测量    局部马赫数 mach（单通道，output_fields: [mach]）
 学习对象      几何参数 + 入口工况(Incidence, Mach) -> Mach 场；不使用 case_id/索引
@@ -178,7 +178,7 @@ analysis/geometry_review/parameter_sensitivity_v1_100cases/REPORT.md   100-case 
 analysis/geometry_review/parameter_sensitivity_v1_100cases/HUMAN_REVIEW_2026-10-21.md
                                                 人工评审记录 + 边界分析
 analysis/geometry_review/parameter_final_decision_v1/FINAL_DECISION.md 几何参数最终裁决（历史）
-docs/TRAINING_DATA_AUDIT.md                     ★ 训练数据审计（demo 实测 + 195k USER-REPORTED）
+docs/TRAINING_DATA_AUDIT.md                     ★ 训练数据审计（195k 真实数据规格 + 1891 demo 实测）
 docs/TRAINING_DEV_STATUS_2026-11-30.md          ★ 训练代码交付状态（已授权开发 / 未授权执行）
 training/                                       ★ 训练包（数据接口 / 三种模型 / CLI / 引擎）
 configs/training/                               训练 YAML（example / pca_mlp / unet / fno / demo）

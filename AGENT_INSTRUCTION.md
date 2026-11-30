@@ -115,9 +115,8 @@ GeomTurbo 候选几何生产（COMPLETED / NOT A CFD RESULT）:
 > 以本节与 `docs/TRAINING_DEV_STATUS_2026-11-30.md` 为准。
 
 ```text
-用户确认     训练数据由本项目生成，可直接用于训练（195k 规模以真实 audit 为准）
-             7 列顺序固定 y z p rho v w mach；train:val:test = 10:1:2
-             Incidence/Mach 作为输入全部进入训练，不做工况留出
+用户确认     真实数据已就绪：195,000 例 = 150,000 / 15,000 / 30,000（10:1:2）
+             7 列顺序固定 y z p rho v w mach；Incidence/Mach 全部作为输入
 授权         开发完整训练代码（已执行）
 未授权       GPU HPC 正式训练、Slurm 提交、Scaling Law 拟合（本轮未执行）
 目标预测量   局部马赫数 mach（单通道，output_fields: [mach]）

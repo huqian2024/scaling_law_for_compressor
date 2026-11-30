@@ -1,4 +1,4 @@
-# PCA + MLP on the USER-REPORTED 195k CFX data set.
+# PCA + MLP on the real 195k CFX data set.
 # Data layout assumptions (verify with `python -m training.cli audit`):
 #   <root>/CFX_dat/{train,val,test}/{zone}/G0000001.dat
 #   <root>/{train,val,test}_operating_conditions.csv   (case_id + parameters)

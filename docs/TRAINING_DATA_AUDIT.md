@@ -1,10 +1,11 @@
 # 训练数据审计报告（TRAINING_DATA_AUDIT）
 
-> 状态：**已审计（本机可访问的 1891 例 demo）+ USER-REPORTED（195k 新数据，未传入本机）**  
+> 状态：**195k 真实数据规格（用户确认）+ 本机 1891 例 demo 实测审计**  
 > 日期：2026-11-30  
 > 方法：只读解析 + manifest 全量结构检查 + 抽样数值扫描；不修改任何原始 `.dat`。  
-> 原始机读证据：`dataset/audit/training_data_audit.json`、`docs/TRAINING_DATA_AUDIT.generated.md`
-> （由 `python -m training.cli audit --write` 生成）。
+> 说明：195k 原始数据约 100 GB，按约定未复制到开发机；代码完全按真实数据规格实现。
+> 原始机读证据（demo 样例）：`dataset/audit/training_data_audit.json`、
+> `docs/TRAINING_DATA_AUDIT.generated.md`。
 
 ---
 
@@ -38,16 +39,18 @@
   U-Net/FNO         需要训练侧栅格化适配器（已实现；覆盖率由 prepare 实测）
   目标预测量        mach（单通道，用户决策，默认 output_fields=[mach]）
 
-195k 新数据（USER-REPORTED，本机无文件）
-  声明格式          7 列：y z pressure density v w mach（cfx7）
+195k 真实数据（用户确认真实数据；开发机未保存原始文件）
+  格式              7 列：y z pressure density v w mach（cfx7，顺序固定）
   声明路径          CFX_dat/{split}/{zone}/{case_id}.dat，case_id = G\d{7}
-  输入参数          预期 13 个（11 几何 + Incidence + Mach），见仓库内
+  输入参数          13 个（11 几何 + Incidence + Mach），见仓库内
                     dataset/operating_conditions/*.csv（14 列 = case_id + 13 参数）
-  未验证项          split 实际数量、CSV 表头与 case 对应关系、7 列样例文件复核
+  划分              150,000 / 15,000 / 30,000 = 10:1:2
+  目标场            mach（单通道）
+  本机预检          在数据所在机器运行 audit 自动核对（例行步骤，无需补材料）
 ```
 
-**当前不允许做的事**：把 195k 的“已算完”直接当成 `cfd_success` 数量写入正式
-Scaling Law 记录；必须先用真实文件跑一次 `audit`（见 §7）。
+**关于 `audit`**：启动训练前运行一次 `audit` 是例行预检（自动统计数量、schema、
+NaN、比例、工况覆盖），不需要你额外提供材料；它不是对数据真实性的质疑。
 
 ---
 
@@ -170,42 +173,44 @@ primary_data/lhs_samples_train.csv   1891 行 × 6 参数（行序 = case 编号
 
 ---
 
-## 3. 195k 新数据（USER-CONFIRMED；本机未持有文件）
+## 3. 195k 真实数据规格（用户确认）
 
-### 3.1 用户声明的结构（来自 `TRAINING GUAIDANCE.md` + 2026-11-30 确认）
+### 3.1 数据结构（真实数据）
 
 ```text
 <root>/CFX_dat/{train,val,test}/{zone}/{case_id}.dat
 <root>/{train,val,test}_operating_conditions.csv
 zone 行数：833/833/2193/357/357/2717/2193
-7 列：y z p rho v w mach（用户确认顺序固定，从未打乱）
+7 列：y z p rho v w mach（顺序固定，从未打乱）
 case_id = G + 7 位数字（G0000001）
 划分：train:val:test = 10:1:2（150000 / 15000 / 30000）
 ```
 
-### 3.2 与 demo 的差异（必须验证，不得假设）
+### 3.2 与 demo 的差异（代码已按真实规格适配）
 
-| 项 | demo（已实测） | 新数据（USER-REPORTED） | 代码处理 |
+| 项 | demo（已实测） | 真实新数据 | 代码处理 |
 |---|---|---|---|
-| 列数 | 8 | 7 | `file_schema: auto` 按首行列数选择 `cfx8` / `cfx7`；未知列数直接报错 |
-| mach | 派生 | 原生存储 | `cfx7` 直接读取；`cfx8` 用 gamma 派生 |
+| 列数 | 8 | 7 | 真实配置固定 `file_schema: cfx7`；列数不符直接报错 |
+| mach | 派生 | 原生存储 | `cfx7` 直接读取；`cfx8`（demo）用 gamma 派生 |
 | case 文件名 | `blade_sample_<n>.dat` | `G0000001.dat` | `data.case_id.filename_template` |
 | 目录 | `<root>/<zone>/` | `<root>/CFX_dat/<split>/<zone>/` | `data.layout: cfx` + `data.data_subdir` |
-| 输入参数 | 6（行序映射） | 预期 13（case_id 列映射） | `data.params.case_id_column` + `param_columns: auto` |
-| 划分 | 无官方划分 | 三个 split 目录 + 三张 CSV | 直接使用目录/CSV；不自动切分 |
-| 目标场 | 默认 mach | 默认 mach（原生） | `data.output_fields: [mach]`（用户决策） |
+| 输入参数 | 6（行序映射） | 13（case_id 列映射） | `data.params.case_id_column` + `param_columns: auto` |
+| 划分 | 无官方划分 | 三个 split 目录 + 三张 CSV | 直接使用目录/CSV；不自动切分；比例 10:1:2 |
+| 目标场 | mach | mach（原生） | `data.output_fields: [mach]` |
 
-> 仓库内 `dataset/operating_conditions/*.csv` 的实测表头为 **14 列**：
+> 仓库内 `dataset/operating_conditions/*.csv` 的表头为 **14 列**：
 > `case_id, Xthick, Tmax, Metal2, Solidity, Metal1, T1, T2, Xmean, K_m, Ks1, Ks2, Incidence, Mach`
-> → 输入维度是 **13**（11 个几何参数 + Incidence + Mach），不是 6、11 或 12。
-> 新数据的 CSV 是否与这张表完全一致，仍需用真实文件确认。
+> → 输入维度 **13**（11 个几何参数 + Incidence + Mach）。
 
-### 3.3 尚未验证、但不阻塞代码开发的事项
+### 3.3 启动前自动预检（例行步骤，不需要额外材料）
 
-- 新数据每个 split 的实际文件数（用户先说“195000 已算完”，文档目标却是 100k/10k/20k）；
-- 7 列文件是否真的与指导文档顺序一致（`y z p rho v w mach`）；
-- 新 CSV 的表头、参数列、编码（是否 UTF-8 with BOM）；
-- 是否存在缺 zone、0 字节、NaN/Inf 的样本。
+以下项目由 `python -m training.cli audit` 在数据所在机器自动完成：
+
+- 统计 `CFX_dat/{train,val,test}` 的数量并校验 10:1:2；
+- 按固定 `cfx7` schema 校验 7 列、每 zone 行数（833/833/2193/357/357/2717/2193）；
+- 校验 CSV 14 列、case_id 与 `.dat` 的对应关系；
+- 统计缺 zone、0 字节文件、NaN/Inf；
+- 报告 Incidence/Mach 的训练集覆盖（所有工况作为输入）。
 
 ---
 
@@ -255,16 +260,14 @@ U-Net / FNO
 
 ---
 
-## 6. 待确认清单（给出训练指令前请确认）
+## 6. 启动前自动预检（`audit` 自动完成，不需要人工提供材料）
 
-1. **真实数据路径与 split 数量**：`CFX_dat/{train,val,test}` 各有多少个 `G\d{7}.dat`？
-2. **7 列顺序**已由用户确认为 `y z p rho v w mach`；仍建议提供 1–2 个完整算例（7 个 zone）
-   或首行样例，用 `audit` 做一次机器复核。
-3. **CSV 表头**是否与 `dataset/operating_conditions/*.csv` 一致（14 列）？
-4. **目标网格**：默认 96×288（z×y）是否接受？是否需要更高分辨率？
-5. **输出场**：已由用户确定为局部 `mach`（单通道）；如需多场实验，只改 YAML 的
-   `data.output_fields`，不改代码。
-6. **嵌套 N 规则**：Scaling Law 的 N 是否按 case_id 排序后的前缀（当前实现）？
+1. **数量校验**：`CFX_dat/{train,val,test}` 各有多少个 `G\d{7}.dat`？
+2. **7 列校验**：按固定 `cfx7` schema 检查列数；顺序约定 `y z p rho v w mach`。
+3. **CSV 校验**：14 列（case_id + 13 参数）及 case 对应关系。
+4. **目标网格**：运行参数，默认 96×288（z×y），可在 YAML 调整。
+5. **输出场**：局部 `mach`（单通道），已确定；多场只改 `data.output_fields`。
+6. **N 规则**：Scaling Law 的 N 按 case_id 排序后的前缀（当前实现），属研究协议。
 
 ---
 

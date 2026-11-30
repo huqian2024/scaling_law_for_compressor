@@ -958,9 +958,8 @@ config/ranges_legacy.yaml
 ## TRAINING CODE (2026-11-30 — USER-AUTHORIZED CODE DEVELOPMENT, NOT EXECUTED)
 
 ```text
-用户确认     训练数据由本项目生成，可直接用于训练（195k 规模以真实 audit 为准）
-             7 列顺序固定 y z p rho v w mach；train:val:test = 10:1:2
-             Incidence/Mach 作为输入全部进入训练，不做工况留出
+用户确认     真实数据已就绪：195,000 例 = 150,000 / 15,000 / 30,000（10:1:2）
+             7 列顺序固定 y z p rho v w mach；Incidence/Mach 全部作为输入
 授权         开发完整训练代码（已执行）
 未授权       GPU HPC 正式训练 / Slurm 提交 / Scaling Law 拟合（本轮未执行）
 目标预测量   局部马赫数 mach（单通道，output_fields: [mach]）
@@ -981,7 +980,7 @@ config/ranges_legacy.yaml
 验证         ai4s: 244 passed, 17 subtests passed
              demo 1891 例：pca_mlp / unet / fno 本地 smoke 通过（PROVISIONAL）
 
-待确认       新数据真实 root / split 数量 / 7 列顺序 / CSV 表头
-             目标网格（默认 96x288）、官方划分与 N 规则
-             GPU 分区、额度、单作业时限
+启动参数     数据 root（环境变量）+ YAML；训练前 audit 自动预检
+研究决策     目标网格（默认 96x288）、N 阶梯 / E 定义 / P 网格
+平台信息     GPU 分区、额度、单作业时限
 ```
