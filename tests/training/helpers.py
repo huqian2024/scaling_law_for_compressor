@@ -115,7 +115,7 @@ def _params_for(index: int) -> np.ndarray:
 
 
 def make_flat_fixture(root, n_cases: int = 6, schema: str = "cfx8",
-                      seed: int = 7) -> dict:
+                      seed: int = 7, split_ratios: tuple[float, float] = (0.6, 0.2)) -> dict:
     """One directory per zone + one row-order CSV + a dev split file."""
 
     root = Path(root)
@@ -135,8 +135,8 @@ def make_flat_fixture(root, n_cases: int = 6, schema: str = "cfx8",
             writer.writerow([f"{value:.16g}" for value in row])
     rng = np.random.default_rng(seed)
     perm = rng.permutation(n_cases)
-    n_train = max(1, int(round(n_cases * 0.6)))
-    n_val = max(1, int(round(n_cases * 0.2)))
+    n_train = max(1, int(round(n_cases * split_ratios[0])))
+    n_val = max(1, int(round(n_cases * split_ratios[1])))
     n_val = min(n_val, n_cases - n_train)
     splits = {
         "train": sorted((ids[i] for i in perm[:n_train]), key=int),

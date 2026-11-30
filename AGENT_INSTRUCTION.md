@@ -116,6 +116,8 @@ GeomTurbo 候选几何生产（COMPLETED / NOT A CFD RESULT）:
 
 ```text
 用户确认     训练数据由本项目生成，可直接用于训练（195k 规模以真实 audit 为准）
+             7 列顺序固定 y z p rho v w mach；train:val:test = 10:1:2
+             Incidence/Mach 作为输入全部进入训练，不做工况留出
 授权         开发完整训练代码（已执行）
 未授权       GPU HPC 正式训练、Slurm 提交、Scaling Law 拟合（本轮未执行）
 目标预测量   局部马赫数 mach（单通道，output_fields: [mach]）
@@ -124,7 +126,7 @@ GeomTurbo 候选几何生产（COMPLETED / NOT A CFD RESULT）:
 运行环境     conda 环境 ai4s（scripts/*.sh 默认 CONDA_ENV=ai4s）
 交付         training/ + configs/training/ + scripts/ + tests/training/
              docs/TRAINING_DATA_AUDIT.md + docs/TRAINING_DEV_STATUS_2026-11-30.md
-验证         ai4s: 242 passed（含 39 项训练测试）；demo 三模型本地 smoke 通过
+验证         ai4s: 244 passed（含 41 项训练测试）；demo 三模型本地 smoke 通过
 ```
 
 ---

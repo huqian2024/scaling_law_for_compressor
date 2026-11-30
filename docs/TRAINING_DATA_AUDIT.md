@@ -12,9 +12,12 @@
 
 ```text
 数据真实性    用户明确确认：训练数据由本项目生成，可直接作为训练依据
+7 列顺序      用户确认固定为 y z p rho v w mach，从未打乱（配置 file_schema: cfx7）
 目标预测量    局部马赫数 mach（单通道）——默认 output_fields = [mach]
 学习对象      学习“几何参数 + 入口工况(Incidence, Mach) -> 局部 Mach 场”的映射，
               不输入 case_id / sobol_index，不做“按算例编号直接对应”的查表式学习
+划分          官方 train:val:test = 10:1:2（195k -> 150k/15k/30k）
+工况          所有 Incidence/Mach 作为输入全部进入训练，不做工况留出
 运行环境      conda 环境 ai4s（脚本默认 CONDA_ENV=ai4s）
 ```
 
@@ -40,7 +43,7 @@
   声明路径          CFX_dat/{split}/{zone}/{case_id}.dat，case_id = G\d{7}
   输入参数          预期 13 个（11 几何 + Incidence + Mach），见仓库内
                     dataset/operating_conditions/*.csv（14 列 = case_id + 13 参数）
-  未验证项          实际文件列数、行数、NaN、split 数量、CSV 表头与 case 对应关系
+  未验证项          split 实际数量、CSV 表头与 case 对应关系、7 列样例文件复核
 ```
 
 **当前不允许做的事**：把 195k 的“已算完”直接当成 `cfd_success` 数量写入正式
@@ -78,9 +81,11 @@ demo 目录 `primary_data/` 只有一份数据、没有官方 train/val/test。�
 
 | split | 可用 | 完整 | 不完整 |
 |---|---:|---:|---:|
-| train | 1513 | 1513 | 0 |
-| val | 189 | 189 | 0 |
-| test | 189 | 189 | 0 |
+| train | 1455 | 1455 | 0 |
+| val | 145 | 145 | 0 |
+| test | 291 | 291 | 0 |
+
+实测可用占比 `1455:145:291 ≈ 10:1:2`，与官方目标比例一致（audit 自动校验通过）。
 
 > 该划分只用于流程开发与 smoke test，**不是正式实验划分**。
 
@@ -165,16 +170,17 @@ primary_data/lhs_samples_train.csv   1891 行 × 6 参数（行序 = case 编号
 
 ---
 
-## 3. 195k 新数据（USER-REPORTED，未在本机）
+## 3. 195k 新数据（USER-CONFIRMED；本机未持有文件）
 
-### 3.1 用户声明的结构（来自 `TRAINING GUAIDANCE.md`）
+### 3.1 用户声明的结构（来自 `TRAINING GUAIDANCE.md` + 2026-11-30 确认）
 
 ```text
 <root>/CFX_dat/{train,val,test}/{zone}/{case_id}.dat
 <root>/{train,val,test}_operating_conditions.csv
 zone 行数：833/833/2193/357/357/2717/2193
-7 列：y z pressure density v w mach
+7 列：y z p rho v w mach（用户确认顺序固定，从未打乱）
 case_id = G + 7 位数字（G0000001）
+划分：train:val:test = 10:1:2（150000 / 15000 / 30000）
 ```
 
 ### 3.2 与 demo 的差异（必须验证，不得假设）
@@ -252,12 +258,13 @@ U-Net / FNO
 ## 6. 待确认清单（给出训练指令前请确认）
 
 1. **真实数据路径与 split 数量**：`CFX_dat/{train,val,test}` 各有多少个 `G\d{7}.dat`？
-2. **7 列顺序**是否严格为 `y z p rho v w mach`？请提供 1–2 个完整算例（7 个 zone）或首行样例。
+2. **7 列顺序**已由用户确认为 `y z p rho v w mach`；仍建议提供 1–2 个完整算例（7 个 zone）
+   或首行样例，用 `audit` 做一次机器复核。
 3. **CSV 表头**是否与 `dataset/operating_conditions/*.csv` 一致（14 列）？
 4. **目标网格**：默认 96×288（z×y）是否接受？是否需要更高分辨率？
 5. **输出场**：已由用户确定为局部 `mach`（单通道）；如需多场实验，只改 YAML 的
    `data.output_fields`，不改代码。
-6. **官方 train/val/test**：新数据的三个目录是否就是最终划分？是否还有额外的嵌套 N 规则？
+6. **嵌套 N 规则**：Scaling Law 的 N 是否按 case_id 排序后的前缀（当前实现）？
 
 ---
 

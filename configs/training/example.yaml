@@ -32,9 +32,12 @@ data:
     csv_template: '{root}/{split}_operating_conditions.csv'
     case_id_column: case_id
     param_columns: null          # null -> all columns except case_id
-  file_schema: auto              # auto | cfx8 | cfx7
+  file_schema: cfx7          # user-confirmed 7 columns: y z p rho v w mach (auto | cfx8 | cfx7)
   gamma: 1.4
-  output_fields: [mach]          # user decision: local Mach field
+  output_fields: [mach]
+  split_ratio: [10, 1, 2]    # train:val:test = 10:1:2 (user decision)
+  condition_columns: [Incidence, Mach]   # inputs; all conditions trained
+          # user decision: local Mach field
   pin_memory: true
 
 preprocess:

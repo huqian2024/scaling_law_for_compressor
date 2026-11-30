@@ -91,6 +91,7 @@ def build_snapshot(manifest: Manifest, cfg: Config) -> dict:
         "test": cfg.get("data.n_test"),
     }
     splits = {}
+    total_available = sum(len(manifest.records_for(s)) for s in manifest.splits())
     for split in manifest.splits():
         selected, excluded = select_ids(manifest, split, limits.get(split))
         if not selected:
@@ -98,8 +99,11 @@ def build_snapshot(manifest: Manifest, cfg: Config) -> dict:
                 f"split '{split}' has no complete cases after applying "
                 f"data.n_{split}={limits.get(split)}"
             )
+        available = len(manifest.records_for(split))
         splits[split] = {
-            "available": len(manifest.records_for(split)),
+            "available": available,
+            "available_ratio": (available / total_available
+                                if total_available else 0.0),
             "selected": len(selected),
             "excluded_incomplete": excluded,
             "case_ids": list(selected),
@@ -120,6 +124,8 @@ def build_snapshot(manifest: Manifest, cfg: Config) -> dict:
         "params_columns": list(manifest.params_columns),
         "zones": [zone.to_dict() for zone in manifest.zones],
         "selection_rule": SELECTION_RULE,
+        "split_ratio": [float(v) for v in cfg.get("data.split_ratio")],
+        "condition_columns": list(cfg.get("data.condition_columns") or []),
         "requested_n": {k: (None if v is None else int(v))
                         for k, v in limits.items()},
         "splits": splits,

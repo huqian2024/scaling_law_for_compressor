@@ -189,6 +189,21 @@ class TrainCliTest(unittest.TestCase):
         self.assertGreater(point["per_field"]["mach"]["count"], 0)
         self.assertTrue(point["provisional"])
 
+    def test_make_dev_split_uses_official_10_1_2_ratio(self):
+        fixture = helpers.make_flat_fixture(
+            self.root / "flat13", n_cases=13, seed=3)
+        cfg_path = helpers.write_config(self.root, fixture, name="split13")
+        out = self.root / "split_10_1_2.json"
+        code, _, err = run([
+            "make-dev-split", "--config", str(cfg_path), "--out", str(out),
+            "--seed", "3", "--force",
+        ])
+        self.assertEqual(code, 0, err)
+        payload = json.loads(out.read_text())
+        self.assertEqual(payload["counts"], {"train": 10, "val": 1, "test": 2})
+        self.assertAlmostEqual(payload["ratios"]["train"], 10 / 13)
+        self.assertAlmostEqual(payload["ratios"]["val"], 1 / 13)
+
     def test_second_run_gets_a_fresh_directory(self):
         cfg_path = self._cfg("pca_mlp", "no_overwrite")
         self.assertEqual(run(["train", "--config", str(cfg_path)])[0], 0)

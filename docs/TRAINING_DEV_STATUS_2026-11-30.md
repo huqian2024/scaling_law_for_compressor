@@ -11,6 +11,9 @@
 ```text
 2026-10-28（历史）   GeomTurbo 195k 候选几何生产完成；CFD / 数据集 / 训练 NOT STARTED
 2026-11-30（本次）   用户确认：训练数据由本项目生成，可直接作为训练依据
+                     用户确认：cfx7 列顺序固定为 y z p rho v w mach（不重排）
+                     用户决策：训练:验证:测试 = 10:1:2（195k -> 150k/15k/30k）
+                     用户决策：所有工况（Incidence/Mach）作为输入全部进入训练，不做工况留出
                      用户授权：开发完整训练系统（数据接口 + 三种模型 + 测试 + HPC 脚本）
                      用户决策：目标预测量 = 局部马赫数 mach（单通道）
                      用户决策：学习“几何 + 入口工况(Incidence, Mach) -> Mach 场”的映射，
@@ -67,7 +70,7 @@ configs/training/               example / pca_mlp / unet / fno / demo_primary_da
 configs/splits/                 demo_primary_data_dev_split_v1.json（DEVELOPMENT_ONLY）
 scripts/train_hpc.sh             环境激活 + 日志 + 调用 CLI（不指定分区/额度）
 scripts/prepare_hpc.sh           快照 + 缓存 + 统计量 + PCA 的 HPC 预处理入口
-tests/training/                  39 个测试（parser / manifest / snapshot / cache /
+tests/training/                  41 个测试（parser / manifest / snapshot / cache /
                                 归一化 / PCA / 三模型 / 指标 / checkpoint / CLI 端到端）
 docs/TRAINING_DATA_AUDIT.md      数据审计报告（实测 + USER-REPORTED 分节）
 docs/TRAINING_DATA_AUDIT.generated.md   demo 审计的自动渲染结果
@@ -92,6 +95,9 @@ P 定义         pca_mlp 的 P = MLP 参数；K_PCA 单独记录
 指标状态       全部 metrics 标记 PROVISIONAL；不定义官方 E
 目标预测量     局部马赫数 mach（单通道）；configs/training/*.yaml 显式 output_fields: [mach]
 学习对象       f(11D 几何 + Incidence + Mach; y,z) -> local Mach；不使用 case_id/sobol_index
+数据契约       cfx7 列顺序固定 y z p rho v w mach（用户确认）；file_schema: cfx7
+划分           官方 train:val:test = 10:1:2（195k -> 150k/15k/30k）；snapshot/audit 校验
+工况           所有 Incidence/Mach 作为输入进入训练，不做工况留出
 缓存与原始数据 缓存只保存栅格化后的场/mask/参数（训练用派生视图）；
                原始 .dat（坐标、逐 zone 点云、行序）、manifest 与 zone 归属永久
                保留且只读；点级评估会重新读取原始 .dat，因此不丢失溯源信息
@@ -104,20 +110,20 @@ P 定义         pca_mlp 的 P = MLP 参数；K_PCA 单独记录
 ```text
 完整测试（ai4s env, numpy 2.2.6, torch 2.7.1+cu118）
   conda run -n ai4s python -m pytest -q
-  -> 242 passed, 17 subtests passed
+  -> 244 passed, 17 subtests passed
 
 base env（无 torch）:
   python -m pytest -q tests/training
-  -> 23 passed, 2 skipped（torch 用例按 importorskip 跳过）
+  -> 24 passed, 2 skipped（torch 用例按 importorskip 跳过）
   注意：base 环境的 numpy 1.26 与历史工具 tools/geometry_final_decision_v1.py
   使用的 np.trapezoid（numpy>=2）不兼容，该 4 个历史测试在 base 下失败；
   与本轮训练代码无关，ai4s 环境全部通过。
 
-demo 端到端（真实 1891 例数据，DEVELOPMENT_ONLY 划分；conda ai4s）
+demo 端到端（真实 1891 例数据，DEVELOPMENT_ONLY 10:1:2；conda ai4s）
   pca_mlp: 20/5/5, 1 epoch, K=20, P=138,516
-           val rel-L2≈0.283, val RMSE≈0.128（Mach 单位）, 点级 6 个 zone 已生成
-  unet   : 1 epoch, val rel-L2≈0.344, test≈0.265
-  fno    : 1 epoch, val rel-L2≈0.350, test≈0.266
+           val rel-L2≈0.198, val RMSE≈0.0836（Mach 单位）, 点级 6 个 zone 已生成
+  unet   : 1 epoch, val rel-L2≈0.281, test≈0.343
+  fno    : 1 epoch, val rel-L2≈0.285, test≈0.348
   -> runs/demo_mach（pca_mlp + 点级）、runs/demo_mach_unet、runs/demo_mach_fno
      下 config.yaml / snapshot / model_info / history / metrics.json /
      best.pt / last.pt / preprocessing/ 全部生成
@@ -173,7 +179,7 @@ CONDA_ENV=ai4s scripts/train_hpc.sh configs/training/unet.yaml
 3. 训练阶梯最终档位（1k…100k 仍只是候选）；
 4. 早停 patience / min_delta 的正式取值；
 5. 目标网格分辨率（当前默认 96×288；输出场已定为 mach，不再列为待决）；
-6. 新数据的官方 train/val/test 是否就是三个目录；
+6. 新数据实际目录数量是否严格为 150k/15k/30k（与 10:1:2 一致）；
 7. GPU 平台的分区、额度、单作业时限。
 
 ---
@@ -182,7 +188,7 @@ CONDA_ENV=ai4s scripts/train_hpc.sh configs/training/unet.yaml
 
 ```text
 A. 提供 1–2 个新数据算例（7 个 zone 的 .dat 首行或完整文件）或新数据 root，
-   先跑 audit 验证 schema / 13 维参数 / split 数量；
-B. 确认目标网格、官方划分与 N 规则（输出场已定为 mach）；
+   先跑 audit 验证：7 列顺序、13 维参数、150k/15k/30k 是否满足 10:1:2；
+B. 确认目标网格与 N 规则（输出场已定为 mach、工况全部作为输入）；
 C. 再由用户显式授权，在 HPC 上先跑 1k–5k 的流程验证训练（非正式 Scaling Law）。
 ```

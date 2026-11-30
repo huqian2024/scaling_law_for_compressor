@@ -18,6 +18,7 @@ from training.data.manifest import (ManifestError, build_manifest,  # noqa: E402
 from training.data.snapshot import (build_snapshot, load_snapshot,  # noqa: E402
                                     resolve_snapshot, select_ids,
                                     snapshot_case_ids, write_snapshot)
+from training.data.validation import audit_dataset  # noqa: E402
 
 import helpers  # noqa: E402
 
@@ -125,6 +126,25 @@ class ManifestSnapshotTest(unittest.TestCase):
         train = manifest.param_matrix("train")
         self.assertAlmostEqual(snapshot["splits"]["train"]["params"]["mean"][0],
                                float(train[:, 0].mean()))
+        self.assertEqual(snapshot["split_ratio"], [10.0, 1.0, 2.0])
+        self.assertEqual(snapshot["condition_columns"], ["Incidence", "Mach"])
+
+    def test_audit_reports_10_1_2_ratio_and_condition_inputs(self):
+        fixture = helpers.make_flat_fixture(
+            self.root / "flat13", n_cases=13, seed=1,
+            split_ratios=(10 / 13, 1 / 13))
+        cfg = self._config(fixture)
+        report = audit_dataset(cfg, sample_size=1)
+        self.assertEqual({split: len(fixture["splits"][split])
+                          for split in fixture["splits"]},
+                         {"train": 10, "val": 1, "test": 2})
+        self.assertTrue(report["checks"]["split_ratio_matches_expected"])
+        self.assertTrue(report["checks"]["condition_columns_used_as_inputs"])
+        self.assertTrue(report["checks"]["all_training_cases_selected"])
+        self.assertTrue(report["conditions"]["Incidence"]["used_as_inputs"])
+        self.assertTrue(report["conditions"]["Mach"]["used_as_inputs"])
+        self.assertAlmostEqual(
+            sum(report["split_ratio"]["available_normalized"]), 1.0)
 
 
 if __name__ == "__main__":

@@ -65,6 +65,11 @@ DEFAULTS: Dict[str, Any] = {
         # User decision (2026-11-30): the target quantity of the study is the
         # local Mach number field.  Override in YAML for multi-field runs.
         "output_fields": ["mach"],
+        # User decision: official train:val:test = 10:1:2 (195k -> 150k/15k/30k).
+        "split_ratio": [10, 1, 2],
+        # Operating conditions are ordinary *inputs*; all of them are used for
+        # training (no condition-level hold-out).
+        "condition_columns": ["Incidence", "Mach"],
         "pin_memory": True,
     },
     "preprocess": {
@@ -386,6 +391,16 @@ def validate_config(cfg: Config) -> None:
         )
     if str(cfg.get("preprocess.grid.dtype")) not in ("float32", "float16"):
         raise ConfigError("preprocess.grid.dtype must be float32 or float16")
+    ratio = cfg.get("data.split_ratio")
+    if (not isinstance(ratio, (list, tuple)) or len(ratio) != 3
+            or any(float(v) <= 0 for v in ratio)):
+        raise ConfigError(
+            "data.split_ratio must be a list of three positive numbers, "
+            "e.g. [10, 1, 2] (train:val:test)"
+        )
+    conditions = cfg.get("data.condition_columns")
+    if conditions is not None and not isinstance(conditions, (list, tuple)):
+        raise ConfigError("data.condition_columns must be a list of column names")
 
 
 def dump_config(cfg: Config, path: str | os.PathLike[str]) -> None:

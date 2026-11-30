@@ -32,6 +32,9 @@ data:
     row_order: true
   file_schema: auto
   output_fields: [mach]
+  split_ratio: [10, 1, 2]    # train:val:test = 10:1:2 (user decision)
+  condition_columns: [Incidence, Mach]   # inputs; all conditions trained
+
   pin_memory: false
 
 preprocess:

@@ -141,6 +141,44 @@ def audit_dataset(cfg: Config, *, sample_size: int = 25,
             "std": matrix.std(axis=0).tolist(),
         }
 
+    # Official split ratio (user decision: 10:1:2) versus the measured counts.
+    expected_ratio = [float(v) for v in cfg.get("data.split_ratio")]
+    ratio_total = sum(expected_ratio)
+    expected_norm = [v / ratio_total for v in expected_ratio]
+    available_counts = [splits[s]["available"] for s in manifest.splits()]
+    total_available = sum(available_counts) or 1
+    available_norm = [count / total_available for count in available_counts]
+    ratio_ok = all(
+        abs(actual - expected) * total_available
+        <= max(1.0, 0.01 * expected * total_available)
+        for actual, expected in zip(available_norm, expected_norm)
+    )
+
+    # Operating conditions are ordinary model inputs; all cases are used unless
+    # an explicit scaling-law N truncates the training prefix.
+    condition_columns = list(cfg.get("data.condition_columns") or [])
+    conditions = {}
+    train_matrix = manifest.param_matrix("train")
+    for name in condition_columns:
+        if name in manifest.params_columns and train_matrix.size:
+            index = list(manifest.params_columns).index(name)
+            values = train_matrix[:, index]
+            conditions[name] = {
+                "present": True,
+                "used_as_inputs": True,
+                "train_min": float(values.min()),
+                "train_max": float(values.max()),
+                "train_unique": int(len(np.unique(values))),
+            }
+        else:
+            conditions[name] = {"present": False, "used_as_inputs": False}
+    conditions_ok = all(info.get("used_as_inputs") for info in conditions.values()) \
+        if conditions else True
+    n_train = cfg.get("data.n_train")
+    all_train_cases_used = (n_train is None
+                            or int(n_train) >= splits.get("train", {}).get(
+                                "available", 0))
+
     # Coordinate variation across cases (the row index is not a spatial key).
     ordering_varies = None
     reference = next((z for z in zone_names if z != SKIN_ZONE_NAME), None)
@@ -179,6 +217,13 @@ def audit_dataset(cfg: Config, *, sample_size: int = 25,
         "params_columns": list(manifest.params_columns),
         "zones": [zone.to_dict() for zone in manifest.zones],
         "splits": splits,
+        "split_ratio": {
+            "expected": expected_ratio,
+            "expected_normalized": expected_norm,
+            "available_normalized": available_norm,
+            "matches_expected": bool(ratio_ok),
+        },
+        "conditions": conditions,
         "disk_files": disk_files,
         "sample": {
             "requested_per_split": sample_size,
@@ -202,6 +247,9 @@ def audit_dataset(cfg: Config, *, sample_size: int = 25,
             "coordinates_vary_across_cases": ordering_varies,
             "fluid_zones_present": fluid_present,
             "skin_zone_present": skin_present,
+            "split_ratio_matches_expected": bool(ratio_ok),
+            "condition_columns_used_as_inputs": bool(conditions_ok),
+            "all_training_cases_selected": bool(all_train_cases_used),
             "cross_split_overlap": manifest.overlaps(),
         },
         "model_readiness": {
@@ -278,6 +326,15 @@ def render_audit_markdown(report: Mapping[str, object]) -> str:
     checks = report["checks"]
     readiness = report["model_readiness"]
     memory = report["memory"]
+    ratio = report.get("split_ratio", {})
+    condition_rows = []
+    for name, info in report.get("conditions", {}).items():
+        condition_rows.append([
+            name, _yes_no(info.get("present")),
+            _yes_no(info.get("used_as_inputs")),
+            info.get("train_min"), info.get("train_max"),
+            info.get("train_unique"),
+        ])
 
     parts = [
         "# 训练数据审计报告（自动生成）",
@@ -297,6 +354,10 @@ def render_audit_markdown(report: Mapping[str, object]) -> str:
         "",
         _md_table(["split", "可用", "完整", "不完整"], split_rows),
         "",
+        f"实测可用占比：`{['%.4f' % v for v in ratio.get('available_normalized', [])]}`；"
+        f"目标比例：`{ratio.get('expected')}` -> "
+        f"`{['%.4f' % v for v in ratio.get('expected_normalized', [])]}`",
+        "",
         "## 2. 区域与固定行数",
         "",
         _md_table(["zone", "规定行数", "实测行数", "参考目录文件数",
@@ -310,6 +371,11 @@ def render_audit_markdown(report: Mapping[str, object]) -> str:
         "",
         _md_table(["参数", "最小值", "最大值"], param_rows),
         "",
+        "## 4-A. 工况输入（全部参与训练，不留出工况）",
+        "",
+        _md_table(["列", "存在", "作为输入", "训练集最小值", "训练集最大值",
+                   "唯一值数"], condition_rows),
+        "",
         "## 5. 检查结论",
         "",
         _md_table(["检查项", "结果"], [
@@ -319,6 +385,9 @@ def render_audit_markdown(report: Mapping[str, object]) -> str:
             ["坐标逐算例变化", _yes_no(checks["coordinates_vary_across_cases"])],
             ["流体区域齐全", _yes_no(checks["fluid_zones_present"])],
             ["叶片壁面区域存在", _yes_no(checks["skin_zone_present"])],
+            ["划分比例符合目标", _yes_no(checks["split_ratio_matches_expected"])],
+            ["工况列全部作为输入", _yes_no(checks["condition_columns_used_as_inputs"])],
+            ["训练集使用全部可用算例", _yes_no(checks["all_training_cases_selected"])],
             ["跨 split 重叠", str(checks["cross_split_overlap"] or "无")],
         ]),
         "",

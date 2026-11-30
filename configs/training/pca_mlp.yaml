@@ -21,8 +21,11 @@ data:
   params:
     case_id_column: case_id
     param_columns: null
-  file_schema: auto
+  file_schema: cfx7          # user-confirmed 7 columns: y z p rho v w mach
   output_fields: [mach]
+  split_ratio: [10, 1, 2]    # train:val:test = 10:1:2 (user decision)
+  condition_columns: [Incidence, Mach]   # inputs; all conditions trained
+
   pin_memory: true
 
 preprocess:

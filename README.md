@@ -87,10 +87,12 @@ Geometry QC PASS  !=  气动合理  !=  可网格化  !=  CFD 可收敛
               尚未授权：GPU HPC 正式训练、Slurm 提交、Scaling Law 拟合
 当前状态      训练系统代码 + 测试 + 数据审计 + HPC 启动脚本 已交付
 数据状态      用户确认训练数据由本项目生成、可直接使用（195k 规模以 audit 实测为准）
+数据契约      7 列固定 y z p rho v w mach（不重排）；train:val:test = 10:1:2
 目标预测量    局部马赫数 mach（单通道，output_fields: [mach]）
 学习对象      几何参数 + 入口工况(Incidence, Mach) -> Mach 场；不使用 case_id/索引
+工况          所有 Incidence/Mach 作为输入进入训练，不做工况留出
 运行环境      conda 环境 ai4s（脚本默认 CONDA_ENV=ai4s）
-验证          tests/training 39 项通过；ai4s 环境全量 pytest 通过
+验证          tests/training 41 项通过；ai4s 环境全量 pytest 通过
 本地冒烟      runs/demo_mach*（DEVELOPMENT_ONLY，gitignored，仅流程验证）
 ```
 
@@ -183,7 +185,7 @@ configs/training/                               训练 YAML（example / pca_mlp 
 configs/splits/                                 显式划分文件（demo 为 DEVELOPMENT_ONLY）
 scripts/train_hpc.sh                            HPC 启动脚本（不指定分区/额度）
 scripts/prepare_hpc.sh                          HPC 预处理入口（快照/缓存/统计量/PCA）
-tests/training/                                 训练系统测试（39 项）
+tests/training/                                 训练系统测试（41 项）
 ```
 
 ## 目录结构

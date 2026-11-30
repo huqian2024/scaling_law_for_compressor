@@ -410,19 +410,29 @@ def cmd_make_dev_split(args, cfg: Config) -> int:
         if not ids_all:
             raise ManifestError("no case files discovered for the flat dataset")
         seed = int(args.seed if args.seed is not None else cfg.seed)
+        target = [float(v) for v in cfg.get("data.split_ratio")]
+        target_total = sum(target)
+        train_ratio = (float(args.train_ratio) if args.train_ratio is not None
+                       else target[0] / target_total)
+        val_ratio = (float(args.val_ratio) if args.val_ratio is not None
+                     else target[1] / target_total)
+        if train_ratio <= 0 or val_ratio < 0 or train_ratio + val_ratio >= 1:
+            raise ConfigError(
+                f"invalid split ratios: train={train_ratio}, val={val_ratio}"
+            )
         rng = np.random.default_rng(seed)
         perm = rng.permutation(len(ids_all))
         n = len(ids_all)
-        n_train = min(max(int(round(n * float(args.train_ratio))), 1), n)
-        n_val = min(max(int(round(n * float(args.val_ratio))), 0), n - n_train)
+        n_train = min(max(int(round(n * train_ratio)), 1), n)
+        n_val = min(max(int(round(n * val_ratio)), 0), n - n_train)
         ids_by_split = {
             "train": _natural_sorted(ids_all[i] for i in perm[:n_train]),
             "val": _natural_sorted(ids_all[i] for i in perm[n_train:n_train + n_val]),
             "test": _natural_sorted(ids_all[i] for i in perm[n_train + n_val:]),
         }
         provenance = "DEVELOPMENT_ONLY"
-        ratios = {"train": float(args.train_ratio), "val": float(args.val_ratio),
-                  "test": 1.0 - float(args.train_ratio) - float(args.val_ratio)}
+        ratios = {"train": train_ratio, "val": val_ratio,
+                  "test": 1.0 - train_ratio - val_ratio}
     payload = {
         "provenance": provenance,
         "description": (
@@ -872,8 +882,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(sp)
     sp.add_argument("--out", default=None)
     sp.add_argument("--seed", type=int, default=None)
-    sp.add_argument("--train-ratio", type=float, default=0.8)
-    sp.add_argument("--val-ratio", type=float, default=0.1)
+    sp.add_argument("--train-ratio", type=float, default=None,
+                    help="override the config's train fraction")
+    sp.add_argument("--val-ratio", type=float, default=None,
+                    help="override the config's validation fraction")
     sp.add_argument("--force", action="store_true")
     return arg_parser
 
