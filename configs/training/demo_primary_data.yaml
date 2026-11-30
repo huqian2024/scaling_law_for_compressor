@@ -1,0 +1,84 @@
+# Local sanity configuration for the 1891-case DEMO pool
+# (/home/qian/Downloads/primary_data, 8-column .dat files, 6 parameters).
+#
+# The demo pool has no official train/val/test split.  The split file below is
+# explicitly DEVELOPMENT_ONLY and is generated once with:
+#
+#   python -m training.cli make-dev-split \
+#     --config configs/training/demo_primary_data.yaml \
+#     --out configs/splits/demo_primary_data_dev_split_v1.json \
+#     --train-ratio 0.8 --val-ratio 0.1 --seed 42
+#
+# Nothing here is a formal experiment.
+experiment:
+  name: demo_pca_mlp
+  seed: 42
+  initialization: FROM_SCRATCH
+
+data:
+  root: ${COMPRESSOR_DEMO_DATA:-/home/qian/Downloads/primary_data/primary_data}
+  layout: flat
+  split_file: ../splits/demo_primary_data_dev_split_v1.json
+  cache_dir: ${COMPRESSOR_CACHE_DIR:-dataset/training_cache}
+  snapshot_dir: ${COMPRESSOR_SNAPSHOT_DIR:-dataset/snapshots}
+  n_train: null
+  n_val: null
+  n_test: null
+  case_id:
+    regex: '^\d+$'
+    filename_template: 'blade_sample_{case_id}.dat'
+  params:
+    csv: ${COMPRESSOR_DEMO_CSV:-/home/qian/Downloads/primary_data/lhs_samples_train.csv}
+    row_order: true
+  file_schema: auto
+  output_fields: [mach]
+  pin_memory: false
+
+preprocess:
+  grid:
+    height: 64
+    width: 192
+    dtype: float32
+  cache:
+    format: h5
+    shard_size: 5000
+    workers: 1
+  pca:
+    n_components: 64
+    max_fit_samples: 1500
+    svd_solver: randomized
+
+model:
+  name: pca_mlp
+  pca_mlp:
+    hidden_dim: 256
+    num_layers: 4
+
+training:
+  batch_size: 8
+  learning_rate: 0.001
+  max_epochs: 3
+  num_workers: 0
+  optimizer: adam
+  scheduler: none
+  amp: off
+  device: auto
+
+early_stopping:
+  enabled: true
+  patience: 3
+  monitor: val_loss
+
+checkpoint:
+  save_best: true
+  save_last: true
+  resume: null
+
+evaluation:
+  point_level: true
+  per_case_csv: true
+  max_eval_cases: 20
+
+run:
+  dir: runs
+  run_name: demo_pca_mlp

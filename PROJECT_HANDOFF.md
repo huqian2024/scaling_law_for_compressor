@@ -952,3 +952,34 @@ legacy/blade_batch_generation.py
 legacy/blade_batch_generation_template.geomTurbo
 config/ranges_legacy.yaml
 ```
+
+---
+
+## TRAINING CODE (2026-11-30 — USER-AUTHORIZED CODE DEVELOPMENT, NOT EXECUTED)
+
+```text
+用户确认     训练数据由本项目生成，可直接用于训练（195k 规模以真实 audit 为准）
+授权         开发完整训练代码（已执行）
+未授权       GPU HPC 正式训练 / Slurm 提交 / Scaling Law 拟合（本轮未执行）
+目标预测量   局部马赫数 mach（单通道，output_fields: [mach]）
+学习对象     几何参数 + 入口工况(Incidence, Mach) -> 局部 Mach 场
+             不使用 case_id / sobol_index，不做按算例编号的直接对应
+运行环境     conda 环境 ai4s（scripts/*.sh 默认 CONDA_ENV=ai4s）
+
+交付物       training/（data / preprocess / models / engine / cli）
+             configs/training/{example,pca_mlp,unet,fno,demo_primary_data}.yaml
+             configs/splits/demo_primary_data_dev_split_v1.json（DEVELOPMENT_ONLY）
+             scripts/train_hpc.sh, scripts/prepare_hpc.sh
+             tests/training/（39 项）
+             docs/TRAINING_DATA_AUDIT.md
+             docs/TRAINING_DATA_AUDIT.generated.md
+             docs/TRAINING_DEV_STATUS_2026-11-30.md
+
+入口         python -m training.cli audit|snapshot|prepare|train|evaluate
+验证         ai4s: 242 passed, 17 subtests passed
+             demo 1891 例：pca_mlp / unet / fno 本地 smoke 通过（PROVISIONAL）
+
+待确认       新数据真实 root / split 数量 / 7 列顺序 / CSV 表头
+             目标网格（默认 96x288）、官方划分与 N 规则
+             GPU 分区、额度、单作业时限
+```

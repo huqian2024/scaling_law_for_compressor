@@ -57,3 +57,30 @@ geometry/geomturbo/C900001.geomTurbo
 /production_geomturbo.zip
 /production_geomturbo*.zip
 
+# Inlet operating-condition tables stay local (never committed):
+#   dataset/operating_conditions/{train,val,test}_operating_conditions.csv
+# Derived from the GeomTurbo pool above (no geometry is regenerated); fully
+# reproducible with code/assign_operating_conditions.py from the frozen seeds
+# (Sobol 7001/7002/7003, pairing 7101/7102/7103).
+/dataset/operating_conditions/train_operating_conditions.csv
+/dataset/operating_conditions/val_operating_conditions.csv
+/dataset/operating_conditions/test_operating_conditions.csv
+
+# ---------------------------------------------------------------------------
+# Training system (2026-11-30) — derived artifacts stay local
+# ---------------------------------------------------------------------------
+# runs/<experiment>/: configs, logs, checkpoints, metrics, plots
+/runs/
+# dataset/training_cache/: snapshot-keyed sharded grid cache (rebuildable)
+/dataset/training_cache/
+# dataset/snapshots/: immutable snapshot JSON files (small, but local-only)
+/dataset/snapshots/
+# dataset/audit/: machine-readable audit output for the local demo pool
+/dataset/audit/
+# HPC launcher logs
+/logs/hpc/
+# Model weights
+*.pt
+*.pth
+
+

@@ -1,0 +1,79 @@
+# PCA + MLP on the USER-REPORTED 195k CFX data set.
+# Data layout assumptions (verify with `python -m training.cli audit`):
+#   <root>/CFX_dat/{train,val,test}/{zone}/G0000001.dat
+#   <root>/{train,val,test}_operating_conditions.csv   (case_id + parameters)
+# The .dat schema is detected: 7 columns -> cfx7 (from TRAINING GUAIDANCE.md),
+# 8 columns -> cfx8 (the 1891-case demo layout).
+experiment:
+  name: pca_mlp_195k
+  seed: 42
+  initialization: FROM_SCRATCH
+
+data:
+  root: ${COMPRESSOR_DATA_ROOT}
+  layout: cfx
+  data_subdir: CFX_dat
+  cache_dir: ${COMPRESSOR_CACHE_DIR:-dataset/training_cache}
+  snapshot_dir: ${COMPRESSOR_SNAPSHOT_DIR:-dataset/snapshots}
+  n_train: null                  # set N here for a scaling-law point
+  n_val: null
+  n_test: null
+  params:
+    case_id_column: case_id
+    param_columns: null
+  file_schema: auto
+  output_fields: [mach]
+  pin_memory: true
+
+preprocess:
+  grid:
+    height: 96
+    width: 288
+    dtype: float32
+  cache:
+    format: h5
+    shard_size: 2000
+    compression: lzf
+    workers: 8
+  pca:
+    n_components: 100
+    max_fit_samples: 2000
+    svd_solver: randomized
+
+model:
+  name: pca_mlp
+  pca_mlp:
+    hidden_dim: 512
+    num_layers: 5
+    activation: relu
+    dropout: 0.0
+
+training:
+  batch_size: 32
+  learning_rate: 0.001
+  weight_decay: 0.0
+  max_epochs: 200
+  num_workers: 8
+  optimizer: adam
+  scheduler: cosine
+  amp: bf16
+  device: auto
+  max_wall_hours: 20
+
+early_stopping:
+  enabled: true
+  patience: 20
+  monitor: val_loss
+
+checkpoint:
+  save_best: true
+  save_last: true
+  resume: null
+
+evaluation:
+  point_level: true
+  per_case_csv: true
+
+run:
+  dir: runs
+  run_name: null

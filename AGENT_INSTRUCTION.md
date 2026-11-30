@@ -109,6 +109,26 @@ GeomTurbo 候选几何生产（COMPLETED / NOT A CFD RESULT）:
 
 ---
 
+# 0-T. 2026-11-30 训练代码开发（USER-AUTHORIZED CODE DEVELOPMENT）
+
+> 本节是 §0 的补充状态，不删除、不改写任何历史记录。若与下方历史章节冲突，
+> 以本节与 `docs/TRAINING_DEV_STATUS_2026-11-30.md` 为准。
+
+```text
+用户确认     训练数据由本项目生成，可直接用于训练（195k 规模以真实 audit 为准）
+授权         开发完整训练代码（已执行）
+未授权       GPU HPC 正式训练、Slurm 提交、Scaling Law 拟合（本轮未执行）
+目标预测量   局部马赫数 mach（单通道，output_fields: [mach]）
+学习对象     几何参数 + 入口工况(Incidence, Mach) -> 局部 Mach 场
+             不使用 case_id / sobol_index，不做按算例编号的直接对应
+运行环境     conda 环境 ai4s（scripts/*.sh 默认 CONDA_ENV=ai4s）
+交付         training/ + configs/training/ + scripts/ + tests/training/
+             docs/TRAINING_DATA_AUDIT.md + docs/TRAINING_DEV_STATUS_2026-11-30.md
+验证         ai4s: 242 passed（含 39 项训练测试）；demo 三模型本地 smoke 通过
+```
+
+---
+
 # 0-L. 2026-10-21 状态快照（HISTORICAL — 不再作为执行命令）
 
 > 以下内容是 2026-10-21 当时的权威快照，保留作为历史记录。

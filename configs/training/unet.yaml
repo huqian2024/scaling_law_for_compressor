@@ -1,0 +1,74 @@
+# U-Net on the fixed training grid (mask + coordinates + parameters channels).
+# Grid 96x288 with depth 4 requires H,W divisible by 16 (they are).
+experiment:
+  name: unet_195k
+  seed: 42
+  initialization: FROM_SCRATCH
+
+data:
+  root: ${COMPRESSOR_DATA_ROOT}
+  layout: cfx
+  data_subdir: CFX_dat
+  cache_dir: ${COMPRESSOR_CACHE_DIR:-dataset/training_cache}
+  snapshot_dir: ${COMPRESSOR_SNAPSHOT_DIR:-dataset/snapshots}
+  n_train: null
+  n_val: null
+  n_test: null
+  params:
+    case_id_column: case_id
+    param_columns: null
+  file_schema: auto
+  output_fields: [mach]
+  pin_memory: true
+
+preprocess:
+  grid:
+    height: 96
+    width: 288
+    dtype: float32
+  cache:
+    format: h5
+    shard_size: 2000
+    compression: lzf
+    workers: 8
+
+model:
+  name: unet
+  include_coords: true
+  unet:
+    base_channels: 32
+    depth: 4
+    max_channels: 512
+    norm: batch
+    activation: relu
+    dropout: 0.0
+    upsample: bilinear
+
+training:
+  batch_size: 8
+  learning_rate: 0.001
+  max_epochs: 200
+  num_workers: 8
+  optimizer: adam
+  scheduler: cosine
+  amp: bf16
+  device: auto
+  max_wall_hours: 20
+
+early_stopping:
+  enabled: true
+  patience: 20
+  monitor: val_loss
+
+checkpoint:
+  save_best: true
+  save_last: true
+  resume: null
+
+evaluation:
+  point_level: true
+  per_case_csv: true
+
+run:
+  dir: runs
+  run_name: null
