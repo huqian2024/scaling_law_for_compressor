@@ -9,9 +9,11 @@
 
 ```text
 ~/code/compressor_ai4s             本仓库（git clone 到这里）
-~/data/cfx_dataset                 原始 CFX 数据：
+~/data/cfx_dataset                 原始 CFX 数据（软链到 ~/data/CFX_dat）：
                                      CFX_dat/{train,val,test}/{zone}/G0000001.dat
                                      {train,val,test}_operating_conditions.csv
+                                     实际交付 100000 / 10000 / 20000（10:1:2）
+                                     候选参数全表在 ~/data/operating_conditions_candidates
 ~/data/compressor_ai4s/snapshots   版本化 snapshot JSON（持久，勿删）
 ~/cache/compressor_ai4s            网格缓存（可重建；可随时清理）
 ~/logs/compressor_ai4s             runs/（history、metrics、checkpoints）+ Slurm 输出

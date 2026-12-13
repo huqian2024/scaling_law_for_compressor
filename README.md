@@ -86,15 +86,16 @@ Geometry QC PASS  !=  气动合理  !=  可网格化  !=  CFD 可收敛
 授权范围      用户已明确授权开发完整训练代码
               尚未授权：GPU HPC 正式训练、Slurm 提交、Scaling Law 拟合
 当前状态      训练系统代码 + 测试 + 数据审计 + HPC 运行手册 已交付
-数据状态      真实数据已就绪：195,000 例（150,000 / 15,000 / 30,000）
+数据状态      候选 195,000；HPC 实际交付 130,000 = 100,000 / 10,000 / 20,000
 数据契约      7 列固定 y z p rho v w mach（不重排）；train:val:test = 10:1:2
+样本身份      (split, case_id)；三个 split 的 case_id 均从 G0000001 开始
 目标预测量    局部马赫数 mach（单通道，output_fields: [mach]）
 学习对象      几何参数 + 入口工况(Incidence, Mach) -> Mach 场；不使用 case_id/索引
 工况          所有 Incidence/Mach 作为输入进入训练，不做工况留出
 运行环境      conda 环境 ai4s（scripts/*.sh 默认 CONDA_ENV=ai4s）
 HPC 布局      ~/code/compressor_ai4s · ~/data/cfx_dataset · ~/cache/compressor_ai4s
               ~/logs/compressor_ai4s · snapshot 在 ~/data/compressor_ai4s/snapshots
-验证          tests/training 44 项通过；ai4s 环境全量 pytest 通过（247 passed）
+验证          tests/training 45 项通过；ai4s 环境全量 pytest 通过（248 passed）
 本地冒烟      runs/demo_mach*（DEVELOPMENT_ONLY，gitignored，仅流程验证）
 ```
 
@@ -194,7 +195,7 @@ scripts/prepare_hpc.sh                          HPC 预处理作业脚本
 docs/HPC_RUNBOOK.md                             ★ HPC 运行手册（目录 / hgpu-batch / 限额）
 docs/如何登录服务器.pdf                          组内 HPC 登录说明（WireGuard / ssh）
 docs/组内计算资源.pdf                            组内 HPC 资源、hgpu-* 与限额
-tests/training/                                 训练系统测试（44 项）
+tests/training/                                 训练系统测试（45 项）
 ```
 
 ## 目录结构

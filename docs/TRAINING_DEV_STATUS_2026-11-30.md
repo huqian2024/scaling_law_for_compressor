@@ -10,9 +10,9 @@
 
 ```text
 2026-10-28（历史）   GeomTurbo 195k 候选几何生产完成；CFD / 数据集 / 训练 NOT STARTED
-2026-11-30（本次）   真实数据已就绪：195,000 例 = 150,000 / 15,000 / 30,000（10:1:2）
+2026-11-30（本次）   候选 195,000；HPC 实际交付 130,000 = 100,000 / 10,000 / 20,000（10:1:2）
                      用户确认：cfx7 列顺序固定为 y z p rho v w mach（不重排）
-                     用户决策：训练:验证:测试 = 10:1:2（195k -> 150k/15k/30k）
+                     用户决策：训练:验证:测试 = 10:1:2（候选 195k；实际交付 130k）
                      用户决策：所有工况（Incidence/Mach）作为输入全部进入训练，不做工况留出
                      用户授权：开发完整训练系统（数据接口 + 三种模型 + 测试 + HPC 脚本）
                      用户决策：目标预测量 = 局部马赫数 mach（单通道）
@@ -70,7 +70,7 @@ configs/training/               example / pca_mlp / unet / fno / demo_primary_da
 configs/splits/                 demo_primary_data_dev_split_v1.json（DEVELOPMENT_ONLY）
 scripts/train_hpc.sh             环境激活 + 日志 + 调用 CLI（不指定分区/额度）
 scripts/prepare_hpc.sh           快照 + 缓存 + 统计量 + PCA 的 HPC 预处理入口
-tests/training/                  44 个测试（parser / manifest / snapshot / cache /
+tests/training/                  45 个测试（parser / manifest / snapshot / cache /
                                 归一化 / PCA / 三模型 / 指标 / checkpoint /
                                 CLI 端到端 / 真实 195k 契约回归）
 docs/TRAINING_DATA_AUDIT.md      数据审计报告（195k 真实数据规格 + 1891 demo 实测）
@@ -100,7 +100,8 @@ P 定义         pca_mlp 的 P = MLP 参数；K_PCA 单独记录
 目标预测量     局部马赫数 mach（单通道）；configs/training/*.yaml 显式 output_fields: [mach]
 学习对象       f(11D 几何 + Incidence + Mach; y,z) -> local Mach；不使用 case_id/sobol_index
 数据契约       cfx7 列顺序固定 y z p rho v w mach（用户确认）；file_schema: cfx7
-划分           官方 train:val:test = 10:1:2（195k -> 150k/15k/30k）；snapshot/audit 校验
+样本身份       (split, case_id)；三个 split 的 case_id 均从 G0000001 开始
+划分           候选 195k；HPC 实际交付 130k = 100k/10k/20k（10:1:2）；snapshot/audit 校验
 工况           所有 Incidence/Mach 作为输入进入训练，不做工况留出
 缓存与原始数据 缓存只保存栅格化后的场/mask/参数（训练用派生视图）；
                原始 .dat（坐标、逐 zone 点云、行序）、manifest 与 zone 归属永久
@@ -114,7 +115,7 @@ P 定义         pca_mlp 的 P = MLP 参数；K_PCA 单独记录
 ```text
 完整测试（ai4s env, numpy 2.2.6, torch 2.7.1+cu118）
   conda run -n ai4s python -m pytest -q
-  -> 247 passed, 17 subtests passed
+  -> 248 passed, 17 subtests passed
 
 base env（无 torch）:
   python -m pytest -q tests/training

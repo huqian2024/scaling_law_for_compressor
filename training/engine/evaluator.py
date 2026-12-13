@@ -121,7 +121,10 @@ def evaluate_points(model, *, manifest, snapshot: Mapping[str, object],
     if input_kind == "image" and include_coords:
         coords = torch.as_tensor(grid.coord_channels(), dtype=torch.float32,
                                  device=device)
-    index_of = {case_id: i for i, case_id in enumerate(cache.case_ids)}
+    index_of = {}
+    for i in range(len(cache)):
+        case_id, split_name = cache.case_meta(i)
+        index_of[(split_name, case_id)] = i
     case_ids = list(snapshot["splits"][split]["case_ids"])
     if max_cases is not None:
         case_ids = case_ids[: int(max_cases)]
@@ -130,10 +133,10 @@ def evaluate_points(model, *, manifest, snapshot: Mapping[str, object],
     processed = 0
     failures = []
     for case_id in case_ids:
-        if case_id not in index_of:
+        if (split, case_id) not in index_of:
             failures.append({"case_id": case_id, "reason": "not in cache"})
             continue
-        sample = cache.get(index_of[case_id])
+        sample = cache.get(index_of[(split, case_id)])
         params = torch.from_numpy(
             normalizer.params(sample["params"])[None, ...]).to(device)
         mask = torch.from_numpy(sample["mask"][None, ...]).to(device)

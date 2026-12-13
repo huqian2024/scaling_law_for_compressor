@@ -192,12 +192,14 @@ def make_flat_fixture(root, n_cases: int = 6, schema: str = "cfx8",
 
 def make_cfx_fixture(root, counts: tuple[int, int, int] = (4, 1, 1),
                      schema: str = "cfx8",
-                     param_columns=PARAM_COLUMNS) -> dict:
+                     param_columns=PARAM_COLUMNS,
+                     same_ids: bool = False) -> dict:
     """CFX layout: CFX_dat/{split}/{zone}/{case_id}.dat + per-split CSVs.
 
     ``param_columns`` selects the CSV contract: ``PARAM_COLUMNS`` (6 columns,
     demo pool) or ``GEOMETRY_PARAM_COLUMNS`` (case_id + 13 inputs, real 195k
-    data).
+    data).  ``same_ids=True`` mimics the real three independent Sobol groups,
+    where ``case_id`` restarts at G0000001 inside every split.
     """
 
     columns = tuple(param_columns)
@@ -209,9 +211,10 @@ def make_cfx_fixture(root, counts: tuple[int, int, int] = (4, 1, 1),
     for split, count in zip(("train", "val", "test"), counts):
         ids = []
         rows = []
-        for _ in range(count):
+        for local_index in range(count):
             counter += 1
-            case_id = f"G{counter:07d}"
+            case_number = local_index + 1 if same_ids else counter
+            case_id = f"G{case_number:07d}"
             ids.append(case_id)
             geometry = _case_geometry(counter % 5, 6)
             params = _params_for(counter, columns)

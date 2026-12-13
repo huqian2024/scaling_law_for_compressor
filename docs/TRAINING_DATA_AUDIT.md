@@ -17,8 +17,9 @@
 目标预测量    局部马赫数 mach（单通道）——默认 output_fields = [mach]
 学习对象      学习“几何参数 + 入口工况(Incidence, Mach) -> 局部 Mach 场”的映射，
               不输入 case_id / sobol_index，不做“按算例编号直接对应”的查表式学习
-划分          官方 train:val:test = 10:1:2（195k -> 150k/15k/30k）
+划分          候选 195k（150k/15k/30k）；HPC 实际交付 130k = 100k/10k/20k（10:1:2）
 工况          所有 Incidence/Mach 作为输入全部进入训练，不做工况留出
+样本身份      (split, case_id)；三个 split 的 case_id 都从 G0000001 开始（独立 Sobol 组）
 运行环境      conda 环境 ai4s（脚本默认 CONDA_ENV=ai4s）
 ```
 
@@ -44,7 +45,7 @@
   声明路径          CFX_dat/{split}/{zone}/{case_id}.dat，case_id = G\d{7}
   输入参数          13 个（11 几何 + Incidence + Mach），见仓库内
                     dataset/operating_conditions/*.csv（14 列 = case_id + 13 参数）
-  划分              150,000 / 15,000 / 30,000 = 10:1:2
+  划分              候选 150,000/15,000/30,000；实际交付 100,000/10,000/20,000 = 10:1:2
   目标场            mach（单通道）
   本机预检          在数据所在机器运行 audit 自动核对（例行步骤，无需补材料）
 ```
@@ -182,8 +183,9 @@ primary_data/lhs_samples_train.csv   1891 行 × 6 参数（行序 = case 编号
 <root>/{train,val,test}_operating_conditions.csv
 zone 行数：833/833/2193/357/357/2717/2193
 7 列：y z p rho v w mach（顺序固定，从未打乱）
-case_id = G + 7 位数字（G0000001）
-划分：train:val:test = 10:1:2（150000 / 15000 / 30000）
+case_id = G + 7 位数字（G0000001；每个 split 独立，均从 1 开始）
+样本身份：(split, case_id)
+划分：候选 150000/15000/30000；实际交付 100000/10000/20000 = 10:1:2
 ```
 
 ### 3.2 与 demo 的差异（代码已按真实规格适配）

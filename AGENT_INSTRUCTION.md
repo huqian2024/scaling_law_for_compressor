@@ -115,7 +115,7 @@ GeomTurbo 候选几何生产（COMPLETED / NOT A CFD RESULT）:
 > 以本节与 `docs/TRAINING_DEV_STATUS_2026-11-30.md` 为准。
 
 ```text
-用户确认     真实数据已就绪：195,000 例 = 150,000 / 15,000 / 30,000（10:1:2）
+用户确认     候选 195,000；HPC 实际交付 130,000 = 100,000 / 10,000 / 20,000（10:1:2）
              7 列顺序固定 y z p rho v w mach；Incidence/Mach 全部作为输入
 授权         开发完整训练代码（已执行）
 未授权       GPU HPC 正式训练、Slurm 提交、Scaling Law 拟合（本轮未执行）
@@ -128,7 +128,7 @@ HPC 布局     ~/code/compressor_ai4s · ~/data/cfx_dataset · ~/cache/compresso
              提交用 hgpu-batch（见 docs/HPC_RUNBOOK.md）
 交付         training/ + configs/training/ + scripts/ + tests/training/
              docs/TRAINING_DATA_AUDIT.md + docs/TRAINING_DEV_STATUS_2026-11-30.md
-验证         ai4s: 247 passed（含 44 项训练测试）；demo 三模型本地 smoke 通过
+验证         ai4s: 248 passed（含 45 项训练测试）；demo 三模型本地 smoke 通过
 ```
 
 ---

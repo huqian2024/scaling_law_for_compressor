@@ -38,6 +38,7 @@ class ManifestSnapshotTest(unittest.TestCase):
         fixture = helpers.make_flat_fixture(self.root / "flat", n_cases=6)
         manifest = build_manifest(self._config(fixture))
         self.assertEqual(manifest.schema.schema_id, "cfx8")
+        self.assertEqual(manifest.identity_scope, "case_id")
         self.assertEqual(tuple(manifest.schema.output_fields), ("mach",))
         self.assertEqual(list(manifest.params_columns), list(helpers.PARAM_COLUMNS))
         train = manifest.records_for("train")
@@ -52,6 +53,17 @@ class ManifestSnapshotTest(unittest.TestCase):
                          ["G0000001", "G0000002", "G0000003"])
         self.assertEqual(manifest.case_ids("test"), ["G0000005"])
         self.assertEqual(manifest.overlaps(), {})
+
+    def test_cfx_same_case_id_across_groups_is_not_leakage(self):
+        fixture = helpers.make_cfx_fixture(
+            self.root / "cfx_same", counts=(2, 1, 1), same_ids=True)
+        manifest = build_manifest(self._config(fixture))
+        self.assertEqual(manifest.identity_scope, "split+case_id")
+        self.assertEqual(manifest.overlaps(), {})
+        self.assertEqual(manifest.case_ids("train"),
+                         ["G0000001", "G0000002"])
+        self.assertEqual(manifest.case_ids("val"), ["G0000001"])
+        self.assertEqual(manifest.case_ids("test"), ["G0000001"])
 
     def test_cross_split_overlap_is_rejected(self):
         fixture = helpers.make_flat_fixture(self.root / "flat", n_cases=6)

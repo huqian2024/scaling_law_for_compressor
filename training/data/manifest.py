@@ -80,6 +80,21 @@ class Manifest:
 
     # -- identity ----------------------------------------------------------
     @property
+    def identity_scope(self) -> str:
+        """Global sample identity used for leakage checks.
+
+        ``cfx`` layout stores three independent Sobol groups; ``case_id``
+        restarts at G0000001 inside every split, so identity is
+        ``(split, case_id)``.  ``flat`` layout is one shared pool, so
+        ``case_id`` is globally unique and the identity is ``case_id``.
+        """
+
+        return "split+case_id" if self.layout == "cfx" else "case_id"
+
+    def identity_key(self, split: str, case_id: str) -> str:
+        return f"{split}:{case_id}" if self.layout == "cfx" else case_id
+
+    @property
     def zone_rows(self) -> Dict[str, int | None]:
         return {zone.name: zone.n_points for zone in self.zones}
 
@@ -111,8 +126,9 @@ class Manifest:
         seen: Dict[str, list[str]] = {}
         for split, rows in self.records.items():
             for record in rows:
-                seen.setdefault(record.case_id, []).append(split)
-        return {cid: sorted(set(splits)) for cid, splits in seen.items()
+                key = self.identity_key(split, record.case_id)
+                seen.setdefault(key, []).append(split)
+        return {key: sorted(set(splits)) for key, splits in seen.items()
                 if len(set(splits)) > 1}
 
     def assert_no_cross_split_overlap(self) -> None:
@@ -120,8 +136,8 @@ class Manifest:
         if overlaps:
             sample = dict(list(overlaps.items())[:10])
             raise ManifestError(
-                "the same case_id appears in more than one split (data leakage): "
-                f"{sample}"
+                f"the same sample identity ({self.identity_scope}) appears in "
+                f"more than one split (data leakage): {sample}"
             )
 
     def duplicate_ids(self, split: str) -> List[str]:
@@ -138,6 +154,7 @@ class Manifest:
             "root": str(self.root),
             "layout": self.layout,
             "data_subdir": self.data_subdir,
+            "identity_scope": self.identity_scope,
             "filename_template": self.filename_template,
             "schema": self.schema.to_dict(),
             "params_columns": list(self.params_columns),

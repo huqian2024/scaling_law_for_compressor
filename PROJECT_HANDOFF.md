@@ -958,7 +958,7 @@ config/ranges_legacy.yaml
 ## TRAINING CODE (2026-11-30 — USER-AUTHORIZED CODE DEVELOPMENT, NOT EXECUTED)
 
 ```text
-用户确认     真实数据已就绪：195,000 例 = 150,000 / 15,000 / 30,000（10:1:2）
+用户确认     候选 195,000；HPC 实际交付 130,000 = 100,000 / 10,000 / 20,000（10:1:2）
              7 列顺序固定 y z p rho v w mach；Incidence/Mach 全部作为输入
 授权         开发完整训练代码（已执行）
 未授权       GPU HPC 正式训练 / Slurm 提交 / Scaling Law 拟合（本轮未执行）
@@ -974,7 +974,7 @@ HPC 布局     ~/code/compressor_ai4s · ~/data/cfx_dataset · ~/cache/compresso
              configs/training/{example,pca_mlp,unet,fno,demo_primary_data}.yaml
              configs/splits/demo_primary_data_dev_split_v1.json（DEVELOPMENT_ONLY）
              scripts/train_hpc.sh, scripts/prepare_hpc.sh
-             tests/training/（44 项）
+             tests/training/（45 项）
              docs/TRAINING_DATA_AUDIT.md
              docs/TRAINING_DATA_AUDIT.generated.md
              docs/TRAINING_DEV_STATUS_2026-11-30.md
@@ -982,7 +982,7 @@ HPC 布局     ~/code/compressor_ai4s · ~/data/cfx_dataset · ~/cache/compresso
              docs/如何登录服务器.pdf, docs/组内计算资源.pdf
 
 入口         python -m training.cli audit|snapshot|prepare|train|evaluate
-验证         ai4s: 247 passed, 17 subtests passed（含 44 项训练测试）
+验证         ai4s: 248 passed, 17 subtests passed（含 45 项训练测试）
              demo 1891 例：pca_mlp / unet / fno 本地 smoke 通过（PROVISIONAL）
 
 启动参数     默认按 ~/data、~/cache、~/logs 布局；可用 COMPRESSOR_* 覆盖
