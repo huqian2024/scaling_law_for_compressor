@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
-# HPC launcher for one training run.
+# HPC job script for one training run (inside a Slurm allocation).
 #
-# Usage:
-#   scripts/train_hpc.sh CONFIG.yaml [extra `training.cli train` arguments]
+# Directory layout follows the group HPC guide (~/code ~/data ~/logs ~/images ~/cache):
+#   ~/code/compressor_ai4s            this repository
+#   ~/data/cfx_dataset                raw CFX data (CFX_dat/{train,val,test} + CSVs)
+#   ~/data/compressor_ai4s/snapshots  immutable snapshot JSON
+#   ~/cache/compressor_ai4s           rebuildable grid cache
+#   ~/logs/compressor_ai4s            runs/ and Slurm output
 #
-# This script only activates the environment, records provenance and calls the
-# Python entry point.  It does NOT choose a Slurm partition, GPU count, account
-# or time limit: set those with `sbatch` options that match your actual site
-# policy (they are intentionally not invented here).
+# Submit from submit-gateway (do NOT run long jobs on the gateway):
+#   cd ~/code/compressor_ai4s
+#   hgpu-batch -g 1 -c 8 -m 32G -t 08:00:00 \
+#       -o ~/logs/compressor_ai4s/%x-%j.out \
+#       -e ~/logs/compressor_ai4s/%x-%j.err \
+#       scripts/train_hpc.sh configs/training/pca_mlp.yaml
+#
+# Limits from the HPC guide: <=2 GPUs per job, <=48 h per job (jobs >12 h go to
+# the low-priority long QOS), <=2 active jobs per user.
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then
@@ -17,20 +26,35 @@ fi
 CONFIG="$1"
 shift
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ -n "${REPO_ROOT:-}" ]]; then
+    :
+elif [[ -f "$PWD/training/cli.py" ]]; then
+    REPO_ROOT="$PWD"                       # submitted from the repository
+elif [[ -f "$HOME/code/compressor_ai4s/training/cli.py" ]]; then
+    REPO_ROOT="$HOME/code/compressor_ai4s" # recommended HPC layout
+else
+    REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+fi
 cd "$REPO_ROOT"
 
 CONDA_ENV="${CONDA_ENV:-ai4s}"
+if ! command -v conda >/dev/null 2>&1; then
+    for prefix in "$HOME/miniconda3" "$HOME/conda" "$HOME/anaconda3"; do
+        if [[ -f "$prefix/etc/profile.d/conda.sh" ]]; then
+            # shellcheck disable=SC1090
+            source "$prefix/etc/profile.d/conda.sh"
+            break
+        fi
+    done
+fi
 if command -v conda >/dev/null 2>&1; then
-    # shellcheck disable=SC1091
-    source "$(conda info --base)/etc/profile.d/conda.sh"
     conda activate "$CONDA_ENV"
 else
     echo "warning: conda not found; using the current python environment" >&2
 fi
 
 RUN_NAME="${EXPERIMENT_NAME:-$(date +%Y%m%d_%H%M%S)}"
-LOG_DIR="${LOG_DIR:-logs/hpc}"
+LOG_DIR="${LOG_DIR:-$HOME/logs/compressor_ai4s}"
 mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/train_${SLURM_JOB_ID:-local}_${RUN_NAME}.log"
 

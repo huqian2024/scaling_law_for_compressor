@@ -6,11 +6,11 @@ experiment:
   initialization: FROM_SCRATCH
 
 data:
-  root: ${COMPRESSOR_DATA_ROOT}
+  root: ${COMPRESSOR_DATA_ROOT:-~/data/cfx_dataset}          # ~/data/<dataset>
   layout: cfx
   data_subdir: CFX_dat
-  cache_dir: ${COMPRESSOR_CACHE_DIR:-dataset/training_cache}
-  snapshot_dir: ${COMPRESSOR_SNAPSHOT_DIR:-dataset/snapshots}
+  cache_dir: ${COMPRESSOR_CACHE_DIR:-~/cache/compressor_ai4s}      # ~/cache
+  snapshot_dir: ${COMPRESSOR_SNAPSHOT_DIR:-~/data/compressor_ai4s/snapshots}
   n_train: null
   n_val: null
   n_test: null
@@ -70,5 +70,5 @@ evaluation:
   per_case_csv: true
 
 run:
-  dir: runs
+  dir: ${COMPRESSOR_RUN_DIR:-~/logs/compressor_ai4s/runs}   # ~/logs
   run_name: null

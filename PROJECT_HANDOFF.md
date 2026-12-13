@@ -966,21 +966,26 @@ config/ranges_legacy.yaml
 学习对象     几何参数 + 入口工况(Incidence, Mach) -> 局部 Mach 场
              不使用 case_id / sobol_index，不做按算例编号的直接对应
 运行环境     conda 环境 ai4s（scripts/*.sh 默认 CONDA_ENV=ai4s）
+HPC 布局     ~/code/compressor_ai4s · ~/data/cfx_dataset · ~/cache/compressor_ai4s
+             ~/logs/compressor_ai4s · snapshot 在 ~/data/compressor_ai4s/snapshots
+             提交用 hgpu-batch；手册 docs/HPC_RUNBOOK.md
 
 交付物       training/（data / preprocess / models / engine / cli）
              configs/training/{example,pca_mlp,unet,fno,demo_primary_data}.yaml
              configs/splits/demo_primary_data_dev_split_v1.json（DEVELOPMENT_ONLY）
              scripts/train_hpc.sh, scripts/prepare_hpc.sh
-             tests/training/（41 项）
+             tests/training/（44 项）
              docs/TRAINING_DATA_AUDIT.md
              docs/TRAINING_DATA_AUDIT.generated.md
              docs/TRAINING_DEV_STATUS_2026-11-30.md
+             docs/HPC_RUNBOOK.md
+             docs/如何登录服务器.pdf, docs/组内计算资源.pdf
 
 入口         python -m training.cli audit|snapshot|prepare|train|evaluate
-验证         ai4s: 244 passed, 17 subtests passed
+验证         ai4s: 247 passed, 17 subtests passed（含 44 项训练测试）
              demo 1891 例：pca_mlp / unet / fno 本地 smoke 通过（PROVISIONAL）
 
-启动参数     数据 root（环境变量）+ YAML；训练前 audit 自动预检
+启动参数     默认按 ~/data、~/cache、~/logs 布局；可用 COMPRESSOR_* 覆盖
 研究决策     目标网格（默认 96x288）、N 阶梯 / E 定义 / P 网格
-平台信息     GPU 分区、额度、单作业时限
+平台信息     ≤2 GPU/任务、≤48 h、≤2 active jobs（见 HPC_RUNBOOK）
 ```

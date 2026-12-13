@@ -123,9 +123,12 @@ GeomTurbo 候选几何生产（COMPLETED / NOT A CFD RESULT）:
 学习对象     几何参数 + 入口工况(Incidence, Mach) -> 局部 Mach 场
              不使用 case_id / sobol_index，不做按算例编号的直接对应
 运行环境     conda 环境 ai4s（scripts/*.sh 默认 CONDA_ENV=ai4s）
+HPC 布局     ~/code/compressor_ai4s · ~/data/cfx_dataset · ~/cache/compressor_ai4s
+             ~/logs/compressor_ai4s · snapshot 在 ~/data/compressor_ai4s/snapshots
+             提交用 hgpu-batch（见 docs/HPC_RUNBOOK.md）
 交付         training/ + configs/training/ + scripts/ + tests/training/
              docs/TRAINING_DATA_AUDIT.md + docs/TRAINING_DEV_STATUS_2026-11-30.md
-验证         ai4s: 244 passed（含 41 项训练测试）；demo 三模型本地 smoke 通过
+验证         ai4s: 247 passed（含 44 项训练测试）；demo 三模型本地 smoke 通过
 ```
 
 ---

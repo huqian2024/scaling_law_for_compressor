@@ -15,12 +15,12 @@ experiment:
   initialization: FROM_SCRATCH   # FROM_SCRATCH | CONTINUED_FROM_CHECKPOINT
 
 data:
-  root: ${COMPRESSOR_DATA_ROOT}  # e.g. /data/cfx_dataset (contains CFX_dat/train ...)
+  root: ${COMPRESSOR_DATA_ROOT:-~/data/cfx_dataset}          # ~/data/<dataset>
   layout: cfx                    # cfx | flat
   data_subdir: CFX_dat
   split_file: null               # optional explicit split override
-  cache_dir: ${COMPRESSOR_CACHE_DIR:-dataset/training_cache}
-  snapshot_dir: ${COMPRESSOR_SNAPSHOT_DIR:-dataset/snapshots}
+  cache_dir: ${COMPRESSOR_CACHE_DIR:-~/cache/compressor_ai4s}      # ~/cache
+  snapshot_dir: ${COMPRESSOR_SNAPSHOT_DIR:-~/data/compressor_ai4s/snapshots}
   snapshot_id: null
   n_train: null                  # prefix of the sorted, complete training cases
   n_val: null
@@ -104,6 +104,6 @@ evaluation:
   max_eval_cases: null
 
 run:
-  dir: runs
+  dir: ${COMPRESSOR_RUN_DIR:-~/logs/compressor_ai4s/runs}   # ~/logs
   run_name: null
   save_plots: true

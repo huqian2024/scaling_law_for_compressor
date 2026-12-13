@@ -28,6 +28,22 @@ FLUID = ("domain1", "domain3", "main_blade_down", "main_blade_inlet",
          "main_blade_outlet", "main_blade_up")
 PARAM_COLUMNS = ("Xthick", "Tmax", "Metal2", "Solidity", "Incidence", "Mach")
 
+# Confirmed real-data contract (docs/TRAINING_DATA_AUDIT.md §3.2): the
+# ``*_operating_conditions.csv`` tables carry ``case_id`` + 13 inputs =
+# 11 geometry parameters + the two operating conditions.
+GEOMETRY_PARAM_COLUMNS = (
+    "Xthick", "Tmax", "Metal2", "Solidity", "Metal1", "T1", "T2",
+    "Xmean", "K_m", "Ks1", "Ks2", "Incidence", "Mach",
+)
+# Frozen scheme-A geometry ranges + historical operating-condition ranges.
+GEOMETRY_BOUNDS = {
+    "Xthick": (0.10, 0.60), "Tmax": (0.025, 0.095), "Metal2": (6.0, 32.0),
+    "Solidity": (0.7, 2.5), "Metal1": (48.0, 58.0), "T1": (0.010, 0.018),
+    "T2": (0.008, 0.016), "Xmean": (0.06, 0.18), "K_m": (0.10, 0.35),
+    "Ks1": (3.0, 7.0), "Ks2": (0.05, 0.20), "Incidence": (-4.0, 4.0),
+    "Mach": (0.30, 0.70),
+}
+
 # (z0, z1, y0, y1, nz, ny) rectangles; products equal SMALL_ZONE_ROWS.
 RECTANGLES = {
     "domain1": (0.60, 1.00, 0.00, 0.50, 4, 3),
@@ -79,9 +95,17 @@ def _case_geometry(case_index: int, n_cases: int):
     return geometry
 
 
-def _fields(y, z, params, schema_id):
-    mach_param = float(params[5])
-    inc = float(params[4])
+def _condition_index(columns) -> tuple[int, int]:
+    """(Incidence, Mach) column positions for a parameter column tuple."""
+
+    columns = tuple(columns)
+    return (columns.index("Incidence"), columns.index("Mach"))
+
+
+def _fields(y, z, params, schema_id, condition_index: tuple[int, int] = (4, 5)):
+    inc_idx, mach_idx = condition_index
+    mach_param = float(params[mach_idx])
+    inc = float(params[inc_idx])
     wave = np.sin(2.0 * np.pi * z + 0.3 * inc)
     p = 1.0e5 * (1.0 + 0.05 * wave) + 1.0e4 * mach_param
     rho = 1.2 * (1.0 + 0.02 * np.cos(2.0 * np.pi * y))
@@ -100,9 +124,14 @@ def _write_dat(path: Path, array: np.ndarray) -> None:
     np.savetxt(path, array, fmt="%.10e")
 
 
-def _params_for(index: int) -> np.ndarray:
+def _params_for(index: int, columns=PARAM_COLUMNS) -> np.ndarray:
     """Deterministic, physically plausible parameter row for fixture case i."""
 
+    if tuple(columns) == GEOMETRY_PARAM_COLUMNS:
+        frac = (index % 11) / 10.0
+        return np.asarray([lo + (hi - lo) * frac
+                           for lo, hi in GEOMETRY_BOUNDS.values()],
+                          dtype=np.float64)
     frac = (index % 7) / 6.0
     return np.asarray([
         0.20 + 0.20 * frac,
@@ -162,9 +191,17 @@ def make_flat_fixture(root, n_cases: int = 6, schema: str = "cfx8",
 
 
 def make_cfx_fixture(root, counts: tuple[int, int, int] = (4, 1, 1),
-                     schema: str = "cfx8") -> dict:
-    """CFX layout: CFX_dat/{split}/{zone}/{case_id}.dat + per-split CSVs."""
+                     schema: str = "cfx8",
+                     param_columns=PARAM_COLUMNS) -> dict:
+    """CFX layout: CFX_dat/{split}/{zone}/{case_id}.dat + per-split CSVs.
 
+    ``param_columns`` selects the CSV contract: ``PARAM_COLUMNS`` (6 columns,
+    demo pool) or ``GEOMETRY_PARAM_COLUMNS`` (case_id + 13 inputs, real 195k
+    data).
+    """
+
+    columns = tuple(param_columns)
+    condition_index = _condition_index(columns)
     root = Path(root)
     csv_paths = {}
     ids_by_split = {}
@@ -177,16 +214,16 @@ def make_cfx_fixture(root, counts: tuple[int, int, int] = (4, 1, 1),
             case_id = f"G{counter:07d}"
             ids.append(case_id)
             geometry = _case_geometry(counter % 5, 6)
-            params = _params_for(counter)
+            params = _params_for(counter, columns)
             for zone in SMALL_ZONE_ROWS:
                 y, z = geometry[zone]
-                arr = _fields(y, z, params, schema)
+                arr = _fields(y, z, params, schema, condition_index)
                 _write_dat(root / "CFX_dat" / split / zone / f"{case_id}.dat", arr)
             rows.append([case_id] + [f"{v:.16g}" for v in params])
         csv_path = root / f"{split}_operating_conditions.csv"
         with open(csv_path, "w", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
-            writer.writerow(["case_id"] + list(PARAM_COLUMNS))
+            writer.writerow(["case_id"] + list(columns))
             writer.writerows(rows)
         csv_paths[split] = csv_path
         ids_by_split[split] = ids
@@ -196,6 +233,7 @@ def make_cfx_fixture(root, counts: tuple[int, int, int] = (4, 1, 1),
         "ids_by_split": ids_by_split,
         "schema": schema,
         "layout": "cfx",
+        "param_columns": columns,
     }
 
 

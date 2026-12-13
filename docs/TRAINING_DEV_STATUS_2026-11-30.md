@@ -70,10 +70,14 @@ configs/training/               example / pca_mlp / unet / fno / demo_primary_da
 configs/splits/                 demo_primary_data_dev_split_v1.json（DEVELOPMENT_ONLY）
 scripts/train_hpc.sh             环境激活 + 日志 + 调用 CLI（不指定分区/额度）
 scripts/prepare_hpc.sh           快照 + 缓存 + 统计量 + PCA 的 HPC 预处理入口
-tests/training/                  41 个测试（parser / manifest / snapshot / cache /
-                                归一化 / PCA / 三模型 / 指标 / checkpoint / CLI 端到端）
+tests/training/                  44 个测试（parser / manifest / snapshot / cache /
+                                归一化 / PCA / 三模型 / 指标 / checkpoint /
+                                CLI 端到端 / 真实 195k 契约回归）
 docs/TRAINING_DATA_AUDIT.md      数据审计报告（195k 真实数据规格 + 1891 demo 实测）
 docs/TRAINING_DATA_AUDIT.generated.md   demo 审计的自动渲染结果
+docs/HPC_RUNBOOK.md              HPC 运行手册（目录 / hgpu-batch / 限额）
+docs/如何登录服务器.pdf           组内 HPC 登录说明
+docs/组内计算资源.pdf             组内 HPC 资源与 hgpu-* 用法
 ```
 
 ---
@@ -110,11 +114,11 @@ P 定义         pca_mlp 的 P = MLP 参数；K_PCA 单独记录
 ```text
 完整测试（ai4s env, numpy 2.2.6, torch 2.7.1+cu118）
   conda run -n ai4s python -m pytest -q
-  -> 244 passed, 17 subtests passed
+  -> 247 passed, 17 subtests passed
 
 base env（无 torch）:
   python -m pytest -q tests/training
-  -> 24 passed, 2 skipped（torch 用例按 importorskip 跳过）
+  -> 26 passed, 3 skipped（torch 用例按 importorskip 跳过）
   注意：base 环境的 numpy 1.26 与历史工具 tools/geometry_final_decision_v1.py
   使用的 np.trapezoid（numpy>=2）不兼容，该 4 个历史测试在 base 下失败；
   与本轮训练代码无关，ai4s 环境全部通过。
@@ -132,31 +136,61 @@ demo 端到端（真实 1891 例数据，DEVELOPMENT_ONLY 10:1:2；conda ai4s）
 > 上述 demo 指标仅用于验证流水线（单通道 mach），**不是**任何模型质量或
 > Scaling Law 结论；所有 metrics 均为 PROVISIONAL。
 
+真实 195k 契约本地演练（**合成小样本，不是真实数据**；conda ai4s）
+
+```text
+目的    在数据所在机器执行 audit / prepare 之前，先验证真实数据契约的代码路径：
+        layout=cfx + file_schema=cfx7（y z p rho v w mach）+
+        case_id + 13 输入参数（11 几何 + Incidence + Mach）+ 官方 10:1:2
+载体    tests/training/test_real_contract.py（3 项长期回归，fixture 在临时目录生成）
+结果    audit     -> cfx7 识别、params_dim=13、splits 10/1/2、checks 全部 PASS
+        prepare   -> 统计量只用 train 拟合（10 例）、params_dim=13、fields=[mach]
+        train/eval-> model_info.params_dim=13、N=10、val 指标与 metrics_val.json 写出
+边界    仅证明接口/契约可用，不代表任何真实数据或模型质量（metrics 仍 PROVISIONAL）；
+        真实数据的 audit / prepare 仍必须在数据机器上各执行一次（见 §7-A）
+```
+
 ---
 
-## 5. 使用方式（只需指定数据目录 + YAML）
+## 5. 使用方式（HPC 目录 + YAML）
+
+```text
+目录布局（与组内 HPC 指南一致）
+  ~/code/compressor_ai4s                本仓库
+  ~/data/cfx_dataset                    CFX_dat/{train,val,test} + 三张 CSV
+  ~/data/compressor_ai4s/snapshots      snapshot JSON（持久）
+  ~/cache/compressor_ai4s               网格缓存（可重建）
+  ~/logs/compressor_ai4s                runs/ + Slurm stdout/stderr
+```
 
 ```bash
-# 0) 环境（本机 / HPC 均可）
+# 环境（conda 在用户目录：~/miniconda3 或 ~/conda；脚本会自动查找）
 conda activate ai4s
 
-# 1) 只读审计（先确认真实数据是否符合预期）
-export COMPRESSOR_DATA_ROOT=/path/to/dataset        # 含 CFX_dat/{train,val,test}
+# 0) 只读预检（submit-gateway 上直接跑或 hgpu）
 python -m training.cli audit --config configs/training/pca_mlp.yaml --write
 
-# 2) 构建（或复用）快照 + 网格缓存 + 训练集统计量 + PCA
-python -m training.cli prepare --config configs/training/pca_mlp.yaml
+# 1) HPC 作业：预处理（快照 + 缓存 + 训练集统计量 + PCA）
+cd ~/code/compressor_ai4s
+hgpu-batch -g 1 -c 8 -m 32G -t 04:00:00 \
+    -o ~/logs/compressor_ai4s/%x-%j.out -e ~/logs/compressor_ai4s/%x-%j.err \
+    scripts/prepare_hpc.sh configs/training/pca_mlp.yaml
 
-# 3) 训练（修改 N / P / seed / 预算只需改 YAML 或 --set）
-python -m training.cli train --config configs/training/pca_mlp.yaml
+# 2) HPC 作业：训练（unet/fno 换 YAML 即可）
+hgpu-batch -g 1 -c 8 -m 32G -t 08:00:00 \
+    -o ~/logs/compressor_ai4s/%x-%j.out -e ~/logs/compressor_ai4s/%x-%j.err \
+    scripts/train_hpc.sh configs/training/pca_mlp.yaml
 
-# 4) 单独评估（checkpoint -> val / test）
+# 3) 单独评估（checkpoint -> val / test）
 python -m training.cli evaluate --config configs/training/pca_mlp.yaml \
-    --checkpoint runs/<run>/best.pt --split val
+    --checkpoint ~/logs/compressor_ai4s/runs/<run>/best.pt --split val
 
-# 5) HPC：脚本只做环境激活/日志/调用，不猜测分区与额度
-CONDA_ENV=ai4s scripts/train_hpc.sh configs/training/unet.yaml
+# 4) 本地 demo（1891 例，DEVELOPMENT_ONLY）
+python -m training.cli train --config configs/training/demo_primary_data.yaml
 ```
+
+HPC 限制（PDF）：单任务 ≤2 GPU、≤48 h（>12 h 自动 long QOS）、每用户 ≤2 active jobs。
+详见 `docs/HPC_RUNBOOK.md`。
 
 常用覆盖示例：
 

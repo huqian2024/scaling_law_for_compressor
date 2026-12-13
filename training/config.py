@@ -36,12 +36,13 @@ DEFAULTS: Dict[str, Any] = {
         "deterministic": False,
     },
     "data": {
-        "root": "/path/to/dataset",
+        # HPC layout (PDF: ~/code ~/data ~/logs ~/images ~/cache)
+        "root": "~/data/cfx_dataset",
         "layout": "cfx",              # cfx | flat
         "data_subdir": "CFX_dat",     # cfx layout only ("" allowed)
         "split_file": None,
-        "cache_dir": "dataset/training_cache",
-        "snapshot_dir": "dataset/snapshots",
+        "cache_dir": "~/cache/compressor_ai4s",
+        "snapshot_dir": "~/data/compressor_ai4s/snapshots",
         "snapshot_id": None,
         "n_train": None,
         "n_val": None,
@@ -169,7 +170,7 @@ DEFAULTS: Dict[str, Any] = {
         "max_eval_cases": None,
     },
     "run": {
-        "dir": "runs",
+        "dir": "~/logs/compressor_ai4s/runs",
         "run_name": None,
         "save_plots": True,
     },

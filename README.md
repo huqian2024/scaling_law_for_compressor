@@ -85,33 +85,39 @@ Geometry QC PASS  !=  气动合理  !=  可网格化  !=  CFD 可收敛
 ```text
 授权范围      用户已明确授权开发完整训练代码
               尚未授权：GPU HPC 正式训练、Slurm 提交、Scaling Law 拟合
-当前状态      训练系统代码 + 测试 + 数据审计 + HPC 启动脚本 已交付
+当前状态      训练系统代码 + 测试 + 数据审计 + HPC 运行手册 已交付
 数据状态      真实数据已就绪：195,000 例（150,000 / 15,000 / 30,000）
 数据契约      7 列固定 y z p rho v w mach（不重排）；train:val:test = 10:1:2
 目标预测量    局部马赫数 mach（单通道，output_fields: [mach]）
 学习对象      几何参数 + 入口工况(Incidence, Mach) -> Mach 场；不使用 case_id/索引
 工况          所有 Incidence/Mach 作为输入进入训练，不做工况留出
-运行环境      conda 环境 ai4s（脚本默认 CONDA_ENV=ai4s）
-验证          tests/training 41 项通过；ai4s 环境全量 pytest 通过
+运行环境      conda 环境 ai4s（scripts/*.sh 默认 CONDA_ENV=ai4s）
+HPC 布局      ~/code/compressor_ai4s · ~/data/cfx_dataset · ~/cache/compressor_ai4s
+              ~/logs/compressor_ai4s · snapshot 在 ~/data/compressor_ai4s/snapshots
+验证          tests/training 44 项通过；ai4s 环境全量 pytest 通过（247 passed）
 本地冒烟      runs/demo_mach*（DEVELOPMENT_ONLY，gitignored，仅流程验证）
 ```
 
 ```bash
-# 训练入口（只需数据目录 + YAML，不改 Python）
+# 本地 demo（1891 例，DEVELOPMENT_ONLY）
 conda activate ai4s
-export COMPRESSOR_DATA_ROOT=/path/to/dataset
-python -m training.cli audit   --config configs/training/pca_mlp.yaml --write
-python -m training.cli prepare --config configs/training/pca_mlp.yaml
-python -m training.cli train   --config configs/training/pca_mlp.yaml
-
-# demo（1891 例，DEVELOPMENT_ONLY）
 python -m training.cli train --config configs/training/demo_primary_data.yaml
+
+# HPC（submit-gateway；详见 docs/HPC_RUNBOOK.md）
+cd ~/code/compressor_ai4s
+hgpu-batch -g 1 -c 8 -m 32G -t 04:00:00 \
+    -o ~/logs/compressor_ai4s/%x-%j.out -e ~/logs/compressor_ai4s/%x-%j.err \
+    scripts/prepare_hpc.sh configs/training/pca_mlp.yaml
+hgpu-batch -g 1 -c 8 -m 32G -t 08:00:00 \
+    -o ~/logs/compressor_ai4s/%x-%j.out -e ~/logs/compressor_ai4s/%x-%j.err \
+    scripts/train_hpc.sh configs/training/pca_mlp.yaml
 ```
 
 详见：
 
+- `docs/HPC_RUNBOOK.md`（HPC 目录布局、hgpu-batch、限额、产物位置）
 - `docs/TRAINING_DEV_STATUS_2026-11-30.md`（交付范围、使用方式、未决问题）
-- `docs/TRAINING_DATA_AUDIT.md`（实际数据审计；含 195k 待验证清单）
+- `docs/TRAINING_DATA_AUDIT.md`（195k 真实数据规格 + 1891 demo 实测审计）
 
 ## 几何参数研究链（Case 号段互不重叠）
 
@@ -183,9 +189,12 @@ docs/TRAINING_DEV_STATUS_2026-11-30.md          ★ 训练代码交付状态（�
 training/                                       ★ 训练包（数据接口 / 三种模型 / CLI / 引擎）
 configs/training/                               训练 YAML（example / pca_mlp / unet / fno / demo）
 configs/splits/                                 显式划分文件（demo 为 DEVELOPMENT_ONLY）
-scripts/train_hpc.sh                            HPC 启动脚本（不指定分区/额度）
-scripts/prepare_hpc.sh                          HPC 预处理入口（快照/缓存/统计量/PCA）
-tests/training/                                 训练系统测试（41 项）
+scripts/train_hpc.sh                            HPC 作业脚本（hgpu-batch 提交）
+scripts/prepare_hpc.sh                          HPC 预处理作业脚本
+docs/HPC_RUNBOOK.md                             ★ HPC 运行手册（目录 / hgpu-batch / 限额）
+docs/如何登录服务器.pdf                          组内 HPC 登录说明（WireGuard / ssh）
+docs/组内计算资源.pdf                            组内 HPC 资源、hgpu-* 与限额
+tests/training/                                 训练系统测试（44 项）
 ```
 
 ## 目录结构
